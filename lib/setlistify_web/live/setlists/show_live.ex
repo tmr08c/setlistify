@@ -200,7 +200,7 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
               {"song.song_index", song_index}
             ])
 
-            track_info =
+            result =
               MusicService.API.search_for_track(
                 user_session,
                 setlist.artist,
@@ -208,18 +208,17 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
                 cover_artist
               )
 
-            {:ok,
-             %{
-               atom_key => %{
-                 track_info: track_info,
-                 set_index: set_index,
-                 song_index: song_index
-               }
-             }}
+            search_result(atom_key, result, set_index, song_index)
           end
         end
       )
     end)
+  end
+
+  defp search_result(_key, {:error, reason}, _set_index, _song_index), do: {:error, reason}
+
+  defp search_result(key, track_info, set_index, song_index) do
+    {:ok, %{key => %{track_info: track_info, set_index: set_index, song_index: song_index}}}
   end
 
   defp create_and_populate_playlist(socket, user_session) do

@@ -249,6 +249,54 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     assert redirect_to == "/playlists?provider=spotify&url=" <> URI.encode_www_form(external_url)
   end
 
+  test "a failed song search is shown as failed and left out of the playlist", %{conn: conn} do
+    user_id = unique_user_id()
+    setlist_id = Ecto.UUID.generate()
+
+    user_session = %UserSession{
+      access_token: "token",
+      refresh_token: "refresh_token",
+      expires_at: System.system_time(:second) + 3600,
+      user_id: user_id,
+      username: "username"
+    }
+
+    {:ok, _pid} = SessionManager.start_link({user_id, user_session})
+    conn = log_in_user(conn, %{id: user_id})
+
+    expect(MockClient, :get_setlist, 1, fn ^setlist_id ->
+      {:ok,
+       %{
+         artist: "some artist",
+         venue: %{name: "some venue", location: %{city: "Houston", state: "TX", country: "United States"}},
+         date: ~D[2024-01-01],
+         sets: [%{name: nil, songs: [%{title: "found"}, %{title: "errored"}]}]
+       }}
+    end)
+
+    expect(Spotify.API.MockClient, :search_for_track, 2, fn
+      _user_session, _artist, "found", _cover -> %{track_id: "spotify:track:123"}
+      _user_session, _artist, "errored", _cover -> {:error, :unauthorized}
+    end)
+
+    {:ok, view, _html} = live(conn, ~p"/setlist/#{setlist_id}")
+    render_async(view)
+
+    assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='found matching song']")
+    assert has_element?(view, "#set-0 li:nth-child(2) [aria-label='search failed']")
+
+    Spotify.API.MockClient
+    |> expect(:create_playlist, fn ^user_session, _name, _description ->
+      {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
+    end)
+    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id", ["spotify:track:123"] ->
+      {:ok, :tracks_added}
+    end)
+
+    assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
+             view |> element("button", "Create Playlist") |> render_click()
+  end
+
   defp log_in_apple_music_user(conn, user_id) do
     Plug.Test.init_test_session(conn, user_id: user_id, auth_provider: "apple_music")
   end
