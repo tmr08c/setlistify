@@ -88,7 +88,10 @@ defmodule Setlistify.Spotify.SessionManager do
 
   @behaviour Setlistify.UserSessionManager
 
-  use GenServer
+  # Sessions are never restarted by the supervisor: a restart would bring back the
+  # original, stale tokens, and repeated restarts would exceed the restart limit of the
+  # supervisor all users share. The restore plugs rebuild a session from the cookie.
+  use GenServer, restart: :temporary
 
   alias Setlistify.SessionRegistry
   alias Setlistify.Spotify.API
@@ -99,6 +102,9 @@ defmodule Setlistify.Spotify.SessionManager do
 
   # Refresh token 5 minutes before expiration
   @refresh_buffer 5 * 60
+
+  # Wait before retrying a scheduled refresh that failed for a temporary reason
+  @retry_after 60
 
   # Client API
 
@@ -345,7 +351,9 @@ defmodule Setlistify.Spotify.SessionManager do
 
         {:error, reason} = error ->
           OpenTelemetry.Tracer.set_status(:error, "Token refresh failed: #{inspect(reason)}")
-          {:stop, :normal, error, state}
+
+          # Only a rejected refresh token is final. Other failures may be temporary.
+          if reason == :invalid_token, do: {:stop, :normal, error, state}, else: {:reply, error, state}
       end
     end
   end
@@ -369,7 +377,13 @@ defmodule Setlistify.Spotify.SessionManager do
         {:error, reason} ->
           Logger.error("Scheduled token refresh failed", %{user_id: state.user_id, error: reason})
           OpenTelemetry.Tracer.set_status(:error, "Scheduled refresh failed: #{inspect(reason)}")
-          {:stop, :normal, state}
+
+          if reason == :invalid_token do
+            {:stop, :normal, state}
+          else
+            schedule_refresh(@retry_after)
+            {:noreply, state}
+          end
       end
     end
   end

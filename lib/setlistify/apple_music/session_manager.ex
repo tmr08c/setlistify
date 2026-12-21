@@ -11,7 +11,10 @@ defmodule Setlistify.AppleMusic.SessionManager do
 
   @behaviour Setlistify.UserSessionManager
 
-  use GenServer
+  # Sessions are never restarted by the supervisor: a restart would bring back the
+  # original, stale tokens, and repeated restarts would exceed the restart limit of the
+  # supervisor all users share. The restore plugs rebuild a session from the cookie.
+  use GenServer, restart: :temporary
 
   alias Setlistify.AppleMusic.UserSession
   alias Setlistify.SessionRegistry
