@@ -520,7 +520,7 @@ Work through these in order:
 - [ ] `test/test_helper.exs` — mock registration (do this before writing any tests)
 - [ ] `lib/setlistify/application.ex` — Cachex cache (do this before running the app)
 - [ ] `lib/setlistify/tidal/developer_token_manager.ex` — only if provider uses app-level JWTs
-- [ ] `lib/setlistify_web/plugs/restore_tidal_token.ex` — checks `auth_provider == "tidal"`, decrypts cookie, restarts GenServer
+- [ ] `lib/setlistify_web/plugs/restore_tidal_token.ex` — checks `auth_provider == "tidal"`, verifies token, restarts GenServer
 - [ ] `lib/setlistify/music_service/api.ex` — add alias, `@type` union, `impl/1` clause
 - [ ] `lib/setlistify/user_session_manager.ex` — add alias, `@type` unions, two `impl/1` clauses
 - [ ] `lib/setlistify/auth/token_salts.ex` — add salt constant function

@@ -48,7 +48,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   ## Security Considerations
 
   - State parameter prevents CSRF attacks by ensuring the callback matches the original request
-  - Tokens are encrypted before storing in session cookies
+  - Tokens are signed, and the session cookie holding them is encrypted
   - Refresh tokens are never exposed to the client
   - SessionManager handles automatic token refresh
   """
@@ -67,7 +67,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
 
       case Spotify.API.exchange_code(code, redirect_uri) do
         {:ok, user_session} ->
-          # Create encrypted token for session storage
+          # Sign the token for session storage
           encrypted_refresh_token =
             Phoenix.Token.sign(
               SetlistifyWeb.Endpoint,

@@ -67,8 +67,8 @@ We will implement **Option 2: Comprehensive Session Management** with the follow
    - Manages SessionManager processes
    - Enables process lookup by user ID
 
-3. **Encrypted Session Storage**
-   - Stores encrypted refresh token in Phoenix session
+3. **Signed Session Storage**
+   - Stores signed refresh token in Phoenix session
    - Enables recovery after application restarts
 
 4. **UserSession Struct**
@@ -102,7 +102,7 @@ lib/setlistify/
    - Fetch user profile from Spotify
    - Create UserSession struct
    - Start SessionManager process
-   - Store encrypted refresh token in session
+   - Store signed refresh token in session
 
 2. **Session Restoration**
    - Extract user_id and refresh_token from session
@@ -118,7 +118,7 @@ lib/setlistify/
 ### Key Technical Decisions
 
 1. **Use UserSession struct** instead of raw tokens for type safety
-2. **Store minimal data in Phoenix session** (only user_id and encrypted refresh_token)
+2. **Store minimal data in Phoenix session** (only user_id and signed refresh_token)
 3. **Implement PubSub broadcasting** for real-time LiveView updates
 4. **Use string keys in session** for Phoenix compatibility
 5. **Non-disruptive session expiration** - clear session without redirecting
