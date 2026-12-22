@@ -1,13 +1,14 @@
 defmodule SetlistifyWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :setlistify
 
-  # The session will be stored in the cookie and signed,
-  # this means its contents can be read but not tampered with.
-  # Set :encryption_salt if you would also like to encrypt it.
+  # The session is stored in a signed and encrypted cookie: the client can neither
+  # read nor tamper with it. It holds the users' music provider tokens, so keep
+  # :encryption_salt set. Changing either salt signs everyone out.
   @session_options [
     store: :cookie,
     key: "_setlistify_key",
     signing_salt: "/Y6/mmPH",
+    encryption_salt: "yChxbYuM",
     same_site: "Lax"
   ]
 

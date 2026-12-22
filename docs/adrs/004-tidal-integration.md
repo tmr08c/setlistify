@@ -191,7 +191,7 @@ Tidal's refresh token has the same semantic shape as Spotify's (an OAuth refresh
 | Phoenix token salts | **Prefixed** — `spotify_refresh_token`, `apple_music_user_token` |
 | LiveHook assigns / events | **Prefixed** — e.g. `:apple_music_trigger`, `:apple_music_user_token` |
 
-Tidal follows that pattern: reuse the `:refresh_token` session key, add `Setlistify.Auth.TokenSalts.tidal_refresh_token/0` returning `"tidal refresh token"` as a distinct salt, and rely on `:auth_provider` to discriminate at read sites. The encryption salt is the real safety boundary — a Tidal-encrypted token will fail to decrypt under the Spotify salt and vice versa, so even a degenerate state where `:auth_provider == "tidal"` coexists with a Spotify-encrypted `:refresh_token` resolves correctly: decryption fails, `RestoreTidalToken` clears the session, the user re-authenticates.
+Tidal follows that pattern: reuse the `:refresh_token` session key, add `Setlistify.Auth.TokenSalts.tidal_refresh_token/0` returning `"tidal refresh token"` as a distinct salt, and rely on `:auth_provider` to discriminate at read sites. The token salt is the real safety boundary — a Tidal-signed token will fail to verify under the Spotify salt and vice versa, so even a degenerate state where `:auth_provider == "tidal"` coexists with a Spotify-signed `:refresh_token` resolves correctly: verification fails, `RestoreTidalToken` clears the session, the user re-authenticates.
 
 The (briefly considered) alternative was `:tidal_refresh_token` as a distinct session key — bulletproof against stale-cookie races but introduces a third storage pattern that's inconsistent with how Apple Music sits next to Spotify today. The shared-key + distinct-salt approach matches precedent.
 
@@ -471,7 +471,7 @@ Each PR is independently mergeable. Issues numbered in dependency order. **Updat
 
 5. **#142 — feat: Tidal OAuth+PKCE callback + sign-in handlers**
    - `OAuthCallbackController.sign_in/2` Tidal clause: generate state + verifier + challenge; put both in session; redirect to `https://login.tidal.com/authorize?...` with `code_challenge`, `code_challenge_method=S256`, `scope=user.read playlists.write` *(Phase 0 update — scopes confirmed)*, `state`
-   - `new/2` Tidal clause: validate state, read + delete `:pkce_code_verifier`, `exchange_code/3` *(Phase 0 update — POSTs to `https://auth.tidal.com/v1/oauth2/token`, the confirmed token host)*, encrypt refresh token with `tidal_refresh_token` salt, start session, `put_session(:auth_provider, "tidal")`, `put_session(:refresh_token, encrypted)` (shared key with Spotify; salt disambiguates per §5), `put_session(:country_code, code)` (unprefixed, matches Apple Music's `:storefront`), `put_session(:user_id, ...)`, `UserAuth.auth_user/2`
+   - `new/2` Tidal clause: validate state, read + delete `:pkce_code_verifier`, `exchange_code/3` *(Phase 0 update — POSTs to `https://auth.tidal.com/v1/oauth2/token`, the confirmed token host)*, sign refresh token with `tidal_refresh_token` salt, start session, `put_session(:auth_provider, "tidal")`, `put_session(:refresh_token, signed)` (shared key with Spotify; salt disambiguates per §5), `put_session(:country_code, code)` (unprefixed, matches Apple Music's `:storefront`), `put_session(:user_id, ...)`, `UserAuth.auth_user/2`
    - `sign_out/2` Tidal case clause
    - `UserAuth.auth_user/2` extended to preserve `:country_code` across `renew_session/1` (`:refresh_token` is already preserved by the existing block)
    - Controller tests: state mismatch, missing verifier, success, exchange failure
