@@ -1,10 +1,15 @@
 defmodule Setlistify.Spotify.SessionSupervisorTest do
-  use ExUnit.Case, async: true
+  # async: false because :otel_simple_processor.set_exporter/2 is global
+  use ExUnit.Case, async: false
 
   import Setlistify.Test.RegistryHelpers
 
   alias Setlistify.Spotify.SessionSupervisor
   alias Setlistify.Spotify.UserSession
+
+  require Record
+
+  Record.defrecordp(:span, Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl"))
 
   # Generate unique user IDs for each test to prevent test pollution
   def uniq_user_id, do: "user_#{System.unique_integer([:positive])}"
@@ -71,6 +76,16 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       assert {:ok, pid} = SessionSupervisor.replace_user_token(user_id, user_session)
       assert Process.alive?(pid)
       assert {:ok, "initial_access_token"} = SessionSupervisor.get_token(user_id)
+    end
+
+    test "records no error span when there is no session", %{user_id: user_id, user_session: user_session} do
+      :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
+
+      assert {:ok, _pid} = SessionSupervisor.replace_user_token(user_id, user_session)
+
+      # Child spans end, and so arrive, before this one
+      assert_receive {:span, span(name: "Setlistify.Spotify.SessionSupervisor.replace_user_token")}
+      refute_received {:span, span(status: {:status, :error, _})}
     end
 
     test "replaces an existing session", %{user_id: user_id, user_session: user_session} do

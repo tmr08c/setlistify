@@ -85,8 +85,11 @@ defmodule Setlistify.Spotify.SessionSupervisor do
 
   # Ending the process rather than updating it also discards its refresh timer
   defp replace_user_token(user_id, session, attempts) do
-    # {:error, :not_found} only means there is nothing left to end
-    _ = stop_user_token(user_id)
+    # Not stop_user_token/1, which records an error span when there is no session.
+    # A process that exits after the lookup just makes terminate_child return an error.
+    with {:ok, pid} <- SessionManager.lookup(user_id) do
+      DynamicSupervisor.terminate_child(Setlistify.UserSessionSupervisor, pid)
+    end
 
     case DynamicSupervisor.start_child(
            Setlistify.UserSessionSupervisor,
