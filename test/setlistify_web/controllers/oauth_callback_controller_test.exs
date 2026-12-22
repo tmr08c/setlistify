@@ -99,6 +99,64 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
       # this part of the flow works.
     end
 
+    test "signing in again replaces the running session's tokens", %{test_user: test_user} do
+      for attempt <- ["first", "second"] do
+        expect(MockClient, :exchange_code, fn _code, _redirect_uri ->
+          {:ok,
+           %UserSession{
+             access_token: "#{attempt}_access_token",
+             refresh_token: "#{attempt}_refresh_token",
+             expires_at: System.system_time(:second) + 3600,
+             user_id: test_user,
+             username: test_user
+           }}
+        end)
+
+        conn = sign_in_with_spotify()
+
+        assert get_session(conn, :user_id) == test_user
+      end
+
+      assert {:ok,
+              %UserSession{
+                access_token: "second_access_token",
+                refresh_token: "second_refresh_token"
+              }} = SessionManager.get_session(test_user)
+    end
+
+    test "shows an authentication error when the session cannot be started", %{
+      test_user: test_user
+    } do
+      # Holding the name with a process the supervisor does not own makes every start fail
+      {:ok, _} = Registry.register(Setlistify.UserSessionRegistry, {:spotify, test_user}, nil)
+
+      expect(MockClient, :exchange_code, fn _code, _redirect_uri ->
+        {:ok,
+         %UserSession{
+           access_token: "test_access_token",
+           refresh_token: "test_refresh_token",
+           expires_at: System.system_time(:second) + 3600,
+           user_id: test_user,
+           username: test_user
+         }}
+      end)
+
+      conn = sign_in_with_spotify()
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to authenticate with Spotify"
+      assert redirected_to(conn) == "/"
+      refute get_session(conn, :user_id)
+      refute get_session(conn, :refresh_token)
+    end
+
+    defp sign_in_with_spotify do
+      build_conn()
+      |> init_test_session(%{})
+      |> put_session(:oauth_state, "test_state")
+      |> fetch_flash()
+      |> get(~p"/oauth/callbacks/spotify?code=test_code&state=test_state")
+    end
+
     test "sign out stops session process and clears refresh token from session", %{
       conn: conn,
       test_user: test_user

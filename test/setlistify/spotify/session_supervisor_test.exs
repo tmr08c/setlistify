@@ -53,6 +53,92 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
     end
   end
 
+  describe "start_user_token/2 with a running session" do
+    test "keeps the existing session", %{user_id: user_id, user_session: user_session} do
+      {:ok, pid} = SessionSupervisor.start_user_token(user_id, user_session)
+
+      newer_session = %{user_session | access_token: "newer_access_token"}
+
+      assert {:ok, ^pid} = SessionSupervisor.start_user_token(user_id, newer_session)
+      assert {:ok, "initial_access_token"} = SessionSupervisor.get_token(user_id)
+    end
+  end
+
+  describe "replace_user_token/2" do
+    alias Setlistify.Spotify.SessionManager
+
+    test "starts a process when there is no session", %{user_id: user_id, user_session: user_session} do
+      assert {:ok, pid} = SessionSupervisor.replace_user_token(user_id, user_session)
+      assert Process.alive?(pid)
+      assert {:ok, "initial_access_token"} = SessionSupervisor.get_token(user_id)
+    end
+
+    test "replaces an existing session", %{user_id: user_id, user_session: user_session} do
+      {:ok, old_pid} = SessionSupervisor.start_user_token(user_id, user_session)
+
+      new_session = %{user_session | access_token: "new_access", refresh_token: "new_refresh"}
+
+      assert {:ok, new_pid} = SessionSupervisor.replace_user_token(user_id, new_session)
+      assert new_pid != old_pid
+      refute Process.alive?(old_pid)
+
+      assert {:ok, %UserSession{access_token: "new_access", refresh_token: "new_refresh"}} =
+               SessionManager.get_session(user_id)
+    end
+
+    test "can replace the same session many times in a row", %{
+      user_id: user_id,
+      user_session: user_session
+    } do
+      for n <- 1..200 do
+        session = %{user_session | access_token: "access_#{n}"}
+
+        assert {:ok, pid} = SessionSupervisor.replace_user_token(user_id, session)
+        assert {:ok, ^pid} = SessionManager.lookup(user_id)
+        assert {:ok, "access_" <> number} = SessionSupervisor.get_token(user_id)
+        assert number == Integer.to_string(n)
+      end
+    end
+
+    test "succeeds for every caller when replacements overlap", %{
+      user_id: user_id,
+      user_session: user_session
+    } do
+      for _ <- 1..50 do
+        tokens = Enum.map(1..3, &"access_#{&1}")
+
+        results =
+          tokens
+          |> Enum.map(fn token ->
+            session = %{user_session | access_token: token}
+            Task.async(fn -> SessionSupervisor.replace_user_token(user_id, session) end)
+          end)
+          |> Task.await_many()
+
+        assert Enum.all?(results, &match?({:ok, _pid}, &1))
+        assert Enum.count(results, fn {:ok, pid} -> Process.alive?(pid) end) == 1
+        assert {:ok, token} = SessionSupervisor.get_token(user_id)
+        assert token in tokens
+      end
+    end
+
+    test "leaves another user's session untouched", %{
+      user_id: user_id,
+      user_session: user_session
+    } do
+      other_user_id = uniq_user_id()
+      other_session = %{user_session | user_id: other_user_id, access_token: "other_access"}
+
+      {:ok, other_pid} = SessionSupervisor.start_user_token(other_user_id, other_session)
+      {:ok, _pid} = SessionSupervisor.start_user_token(user_id, user_session)
+
+      assert {:ok, _pid} = SessionSupervisor.replace_user_token(user_id, user_session)
+
+      assert {:ok, ^other_pid} = SessionManager.lookup(other_user_id)
+      assert {:ok, "other_access"} = SessionSupervisor.get_token(other_user_id)
+    end
+  end
+
   describe "stop_user_token/1" do
     test "stops the token process", %{user_id: user_id, user_session: user_session} do
       {:ok, pid} = SessionSupervisor.start_user_token(user_id, user_session)

@@ -37,7 +37,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
     OAuth->>API: Exchange code for tokens
     API->>OAuth: Return tokens & user data
     OAuth->>OAuth: Create UserSession struct
-    OAuth->>SS: Start session manager process
+    OAuth->>SS: Replace any running session manager process
     SS->>SM: Create new SessionManager
     OAuth->>Auth: auth_user(conn, user_id)
     Auth->>Browser: Set session cookies
@@ -65,24 +65,23 @@ defmodule SetlistifyWeb.OAuthCallbackController do
       # Exchange authorization code for access and refresh tokens
       redirect_uri = url(~p"/oauth/callbacks/spotify")
 
-      case Spotify.API.exchange_code(code, redirect_uri) do
-        {:ok, user_session} ->
-          # Create encrypted token for session storage
-          encrypted_refresh_token =
-            Phoenix.Token.sign(
-              SetlistifyWeb.Endpoint,
-              TokenSalts.spotify_refresh_token(),
-              user_session.refresh_token
-            )
+      with {:ok, user_session} <- Spotify.API.exchange_code(code, redirect_uri),
+           {:ok, _pid} <-
+             Spotify.SessionSupervisor.replace_user_token(user_session.user_id, user_session) do
+        # Create encrypted token for session storage
+        encrypted_refresh_token =
+          Phoenix.Token.sign(
+            SetlistifyWeb.Endpoint,
+            TokenSalts.spotify_refresh_token(),
+            user_session.refresh_token
+          )
 
-          Spotify.SessionSupervisor.start_user_token(user_session.user_id, user_session)
-
-          conn
-          |> put_session(:auth_provider, "spotify")
-          |> put_session(:refresh_token, encrypted_refresh_token)
-          |> put_session(:user_id, user_session.user_id)
-          |> UserAuth.auth_user(user_session.user_id)
-
+        conn
+        |> put_session(:auth_provider, "spotify")
+        |> put_session(:refresh_token, encrypted_refresh_token)
+        |> put_session(:user_id, user_session.user_id)
+        |> UserAuth.auth_user(user_session.user_id)
+      else
         {:error, _reason} ->
           conn
           |> put_flash(:error, "Failed to authenticate with Spotify. Please try again.")
