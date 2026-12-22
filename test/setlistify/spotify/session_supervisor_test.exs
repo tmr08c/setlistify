@@ -4,6 +4,7 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
 
   import Setlistify.Test.RegistryHelpers
 
+  alias Setlistify.Spotify.SessionManager
   alias Setlistify.Spotify.SessionSupervisor
   alias Setlistify.Spotify.UserSession
 
@@ -70,8 +71,6 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
   end
 
   describe "replace_user_token/2" do
-    alias Setlistify.Spotify.SessionManager
-
     test "starts a process when there is no session", %{user_id: user_id, user_session: user_session} do
       assert {:ok, pid} = SessionSupervisor.replace_user_token(user_id, user_session)
       assert Process.alive?(pid)
