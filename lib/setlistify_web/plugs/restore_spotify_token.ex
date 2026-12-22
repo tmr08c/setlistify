@@ -38,7 +38,11 @@ defmodule SetlistifyWeb.Plugs.RestoreSpotifyToken do
           conn
 
         {:error, reason} when reason != :invalid_token ->
-          put_unreachable_flash(conn)
+          Phoenix.Controller.put_flash(
+            conn,
+            :error,
+            "We couldn't reach Spotify. Please reload the page to try again."
+          )
 
         {:error, :invalid_token} ->
           conn
@@ -49,13 +53,8 @@ defmodule SetlistifyWeb.Plugs.RestoreSpotifyToken do
           )
       end
     else
-      {:error, :timeout} -> put_unreachable_flash(conn)
       _ -> conn
     end
-  end
-
-  defp put_unreachable_flash(conn) do
-    Phoenix.Controller.put_flash(conn, :error, "We couldn't reach Spotify. Please reload the page to try again.")
   end
 
   defp decrypt_token(nil), do: {:error, :missing}

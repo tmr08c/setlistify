@@ -45,13 +45,13 @@ defmodule Setlistify.SessionRegistry do
   @doc """
   Calls a session manager process.
 
-  A session process can be too busy to answer, or can stop between being looked
-  up and replying. Both are returned as errors so they don't take down the caller.
-  Crashes of the session process still propagate.
+  A session process can stop between being looked up and replying, and a call that
+  waits on a token refresh can time out. Both are returned as errors so they don't
+  take down the caller. Crashes of the session process still propagate.
   """
-  @spec call(pid(), term()) :: term() | {:error, :not_found | :timeout}
-  def call(pid, message) do
-    GenServer.call(pid, message, Application.get_env(:setlistify, :session_call_timeout, @call_timeout))
+  @spec call(pid(), term(), timeout()) :: term() | {:error, :not_found | :timeout}
+  def call(pid, message, timeout \\ @call_timeout) do
+    GenServer.call(pid, message, timeout)
   catch
     :exit, {:timeout, {GenServer, :call, _}} -> {:error, :timeout}
     :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal, :shutdown] -> {:error, :not_found}

@@ -32,10 +32,6 @@ defmodule SetlistifyWeb.Plugs.RestoreAppleMusicToken do
       {:ok, _session} ->
         conn
 
-      # The session exists but is busy, so there is nothing to restore
-      {:error, :timeout} ->
-        conn
-
       {:error, :not_found} ->
         with user_id when not is_nil(user_id) <- user_id,
              {:ok, user_token} <- decrypt_token(encrypted_token),

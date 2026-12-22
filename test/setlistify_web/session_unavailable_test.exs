@@ -1,13 +1,12 @@
 defmodule SetlistifyWeb.SessionUnavailableTest do
-  # Not async: shortens the session call timeout for the whole application and uses
-  # global mocks so the session process can reach them.
+  # Not async: uses global mocks so the session process can reach them.
   use SetlistifyWeb.ConnCase, async: false
 
   import ExUnit.CaptureLog
   import Hammox
 
   alias Setlistify.AppleMusic
-  alias Setlistify.Auth.TokenSalts
+  alias Setlistify.SessionRegistry
   alias Setlistify.Spotify.API.MockClient
   alias Setlistify.Spotify.SessionManager
   alias Setlistify.Spotify.SessionSupervisor
@@ -17,8 +16,6 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
   setup :verify_on_exit!
 
   setup do
-    on_exit(fn -> Application.delete_env(:setlistify, :session_call_timeout) end)
-
     user_id = unique_user_id()
 
     session = %UserSession{
@@ -50,46 +47,14 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
       tokens = %{access_token: "new_access_token", refresh_token: "refresh_token", expires_in: 3600}
       send(request, {:finish, {:ok, tokens}})
     end
-  end
 
-  describe "while the Spotify session is too busy to answer" do
-    setup %{pid: pid} do
-      :sys.suspend(pid)
-      Application.put_env(:setlistify, :session_call_timeout, 50)
+    test "a caller that waits too long for the refresh gets a timeout", %{pid: pid} do
+      request = start_slow_refresh(pid)
 
-      on_exit(fn -> DynamicSupervisor.terminate_child(Setlistify.UserSessionSupervisor, pid) end)
-    end
+      assert {:error, :timeout} = SessionRegistry.call(pid, :refresh_session, 50)
 
-    test "client functions return a timeout", %{user_id: user_id} do
-      assert {:error, :timeout} = SessionManager.get_session(user_id)
-      assert {:error, :timeout} = SessionManager.get_token(user_id)
-      capture_log(fn -> assert {:error, :timeout} = SessionManager.refresh_session(user_id) end)
-    end
-
-    test "a page load succeeds, signed out for now, and keeps the login cookie", %{conn: conn, user_id: user_id} do
-      encrypted_token =
-        Phoenix.Token.sign(SetlistifyWeb.Endpoint, TokenSalts.spotify_refresh_token(), "refresh_token")
-
-      conn =
-        conn
-        |> init_test_session(%{auth_provider: "spotify", user_id: user_id, refresh_token: encrypted_token})
-        |> get(~p"/")
-
-      assert html_response(conn, 200)
-      assert conn.assigns.current_scope.user_session == nil
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "reach Spotify"
-      assert get_session(conn, :user_id) == user_id
-      assert get_session(conn, :refresh_token) == encrypted_token
-    end
-
-    test "a protected page redirects instead of raising", %{conn: conn, user_id: user_id} do
-      conn =
-        conn
-        |> init_test_session(%{auth_provider: "spotify", user_id: user_id})
-        |> get(~p"/playlists")
-
-      assert redirected_to(conn) =~ "/"
-      assert get_session(conn, :user_id) == user_id
+      tokens = %{access_token: "new_access_token", refresh_token: "refresh_token", expires_in: 3600}
+      send(request, {:finish, {:ok, tokens}})
     end
   end
 
@@ -144,21 +109,6 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
       on_exit(fn -> DynamicSupervisor.terminate_child(Setlistify.UserSessionSupervisor, pid) end)
 
       %{apple_user_id: user_id, apple_pid: pid}
-    end
-
-    test "a page load succeeds and keeps the login cookie when busy", %{conn: conn, apple_user_id: user_id} do
-      Application.put_env(:setlistify, :session_call_timeout, 50)
-
-      assert {:error, :timeout} = AppleMusic.SessionManager.get_session(user_id)
-
-      conn =
-        conn
-        |> init_test_session(%{auth_provider: "apple_music", user_id: user_id})
-        |> get(~p"/")
-
-      assert html_response(conn, 200)
-      assert conn.assigns.current_scope.user_session == nil
-      assert get_session(conn, :user_id) == user_id
     end
 
     test "get_session returns not found when the process ends", %{apple_user_id: user_id, apple_pid: pid} do

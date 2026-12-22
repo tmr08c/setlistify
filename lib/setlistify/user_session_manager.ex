@@ -24,7 +24,7 @@ defmodule Setlistify.UserSessionManager do
   @type user_session :: Spotify.UserSession.t() | AppleMusic.UserSession.t()
 
   @callback start_link({String.t(), user_session()}) :: GenServer.on_start()
-  @callback get_session(String.t()) :: {:ok, user_session()} | {:error, :not_found | :timeout}
+  @callback get_session(String.t()) :: {:ok, user_session()} | {:error, :not_found}
   @callback stop(String.t()) :: :ok | {:error, :not_found}
 
   defp impl(%Spotify.UserSession{}), do: Spotify.SessionManager
