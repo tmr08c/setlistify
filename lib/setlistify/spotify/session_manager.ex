@@ -138,6 +138,7 @@ defmodule Setlistify.Spotify.SessionManager do
     end
   end
 
+  @spec get_token(binary()) :: {:ok, binary()} | {:error, :not_found | :timeout}
   def get_token(user_id) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.SessionManager.get_token" do
       OpenTelemetry.Tracer.set_attributes([
@@ -148,7 +149,7 @@ defmodule Setlistify.Spotify.SessionManager do
 
       case SessionRegistry.lookup(:spotify, user_id) do
         {:ok, pid} ->
-          result = GenServer.call(pid, :get_token)
+          result = SessionRegistry.call(pid, :get_token)
 
           case result do
             {:ok, _token} ->
@@ -181,7 +182,7 @@ defmodule Setlistify.Spotify.SessionManager do
 
       case SessionRegistry.lookup(:spotify, user_id) do
         {:ok, pid} ->
-          result = GenServer.call(pid, :refresh_session)
+          result = SessionRegistry.call(pid, :refresh_session)
 
           case result do
             {:ok, _session} ->
@@ -219,7 +220,7 @@ defmodule Setlistify.Spotify.SessionManager do
 
       case SessionRegistry.lookup(:spotify, user_id) do
         {:ok, pid} ->
-          result = GenServer.call(pid, :get_session)
+          result = SessionRegistry.call(pid, :get_session)
 
           case result do
             {:ok, _session} ->
