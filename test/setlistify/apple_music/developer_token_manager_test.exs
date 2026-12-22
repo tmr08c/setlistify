@@ -151,4 +151,40 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManagerTest do
       assert is_binary(token)
     end
   end
+
+  describe "what gets logged when signing fails" do
+    # Each of these fails inside a different library call with the key, or part
+    # of it, as an argument.
+    for {name, pem} <- [
+          {"not a string", {:secret, "FAKE-KEY-MATERIAL"}},
+          {"a map", %{"FAKE-KEY-MATERIAL" => true}},
+          {"corrupt base64", "-----BEGIN PRIVATE KEY-----\nFAKE-KEY-MATERIAL!!!\n-----END PRIVATE KEY-----\n"},
+          {"not a key", "-----BEGIN PRIVATE KEY-----\nRkFLRS1LRVktTUFURVJJQUw=\n-----END PRIVATE KEY-----\n"},
+          {"a certificate", "-----BEGIN CERTIFICATE-----\nRkFLRS1LRVktTUFURVJJQUw=\n-----END CERTIFICATE-----\n"}
+        ] do
+      test "omits the private key when it is #{name}" do
+        Application.put_env(:setlistify, :apple_music_private_key, unquote(Macro.escape(pem)))
+
+        log =
+          capture_log(fn ->
+            start_supervised!({DeveloperTokenManager, retry_interval_ms: 60_000})
+            :sys.get_state(DeveloperTokenManager)
+          end)
+
+        assert log =~ "DeveloperTokenManager failed to generate token"
+        assert log =~ "lib/setlistify/apple_music/"
+
+        for secret <- ["FAKE-KEY-MATERIAL", "RkFLRS1LRVktTUFURVJJQUw", "70, 65, 75, 69"] do
+          refute log =~ secret
+        end
+      end
+    end
+
+    test "the developer token is hidden when the process state is inspected" do
+      start_supervised!(DeveloperTokenManager)
+      token = DeveloperTokenManager.get_token()
+
+      refute inspect(:sys.get_state(DeveloperTokenManager)) =~ token
+    end
+  end
 end

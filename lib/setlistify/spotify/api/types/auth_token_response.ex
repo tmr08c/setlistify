@@ -21,6 +21,8 @@ defmodule Spotify.API.Types.TokenResponse do
           refresh_token: String.t()
         }
 
+  # Keeps tokens out of crash reports and logs
+  @derive {Inspect, except: [:access_token, :refresh_token]}
   @enforce_keys [:access_token, :expires_in, :refresh_token]
   defstruct @enforce_keys
 
@@ -49,14 +51,22 @@ defmodule Spotify.API.Types.TokenResponse do
       }
 
       iex> Spotify.Auth.TokenResponse.from_json!(%{"access_token" => "token"})
-      ** (KeyError) key "token_type" not found in: %{"access_token" => "token"}
+      ** (KeyError) key "expires_in" not found
   """
   @spec from_json!(map()) :: t()
   def from_json!(json) do
     %__MODULE__{
-      access_token: Map.fetch!(json, "access_token"),
-      expires_in: Map.fetch!(json, "expires_in"),
-      refresh_token: Map.fetch!(json, "refresh_token")
+      access_token: fetch!(json, "access_token"),
+      expires_in: fetch!(json, "expires_in"),
+      refresh_token: fetch!(json, "refresh_token")
     }
+  end
+
+  # Map.fetch!/2 puts the whole map, tokens included, in the error message
+  defp fetch!(json, key) do
+    case json do
+      %{^key => value} -> value
+      _ -> raise KeyError, key: key
+    end
   end
 end

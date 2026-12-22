@@ -6,6 +6,8 @@ defmodule Setlistify.AppleMusic.UserSession do
           storefront: String.t()
         }
 
+  # Keeps the token out of crash reports and logs
+  @derive {Inspect, except: [:user_token]}
   @enforce_keys [:user_token, :user_id, :storefront]
   defstruct [:user_token, :user_id, :storefront]
 end
