@@ -135,9 +135,12 @@ defmodule Setlistify.Spotify.SessionManagerRefreshTest do
     [caller] = start_refresh_callers(pid, user_id, 1)
     assert_receive {:refreshing, request}
 
+    # What the real client returns when the token request gets a 503
+    reason = {:ok, %Req.Response{status: 503}}
+
     capture_log(fn ->
-      send(request, {:finish, {:error, :service_unavailable}})
-      assert {:error, :service_unavailable} = Task.await(caller)
+      send(request, {:finish, {:error, reason}})
+      assert {:error, ^reason} = Task.await(caller)
     end)
 
     assert {:ok, ^session} = SessionManager.get_session(user_id)

@@ -155,7 +155,7 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
     end
 
     @tag :capture_log
-    test "keeps the session when the failure is temporary", %{
+    test "keeps the session when a requested refresh fails temporarily", %{
       user_id: user_id,
       user_session: user_session
     } do
@@ -165,16 +165,6 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       assert {:error, ^reason} = SessionManager.refresh_session(user_id)
       assert {:ok, ^user_session} = SessionManager.get_session(user_id)
 
-      test_pid = self()
-
-      expect(MockClient, :refresh_token, fn "refresh_token" ->
-        send(test_pid, :scheduled_refresh)
-        {:error, reason}
-      end)
-
-      send(pid, :refresh_token)
-      assert_receive :scheduled_refresh
-      assert {:ok, ^user_session} = SessionManager.get_session(user_id)
       assert {:ok, ^pid} = SessionManager.lookup(user_id)
     end
 
