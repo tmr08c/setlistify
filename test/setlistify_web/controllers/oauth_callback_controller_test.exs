@@ -328,6 +328,7 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
     @safe [
       {"http://www.example.com/setlists?query=radiohead&page=2", "/setlists?query=radiohead&page=2"},
       {"http://www.example.com", "/"},
+      {"https://www.example.com/setlist/12345", "/setlist/12345"},
       {"/setlist/12345?a=b", "/setlist/12345?a=b"},
       {"/", "/"},
       {"", "/"}
