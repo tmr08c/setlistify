@@ -8,6 +8,14 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   require Logger
   require OpenTelemetry.Tracer
 
+  # Restoring a session makes these requests while a page load waits, so they fail
+  # fast instead of using Req's longer timeout and retries.
+  @session_request_opts [
+    receive_timeout: to_timeout(second: 5),
+    connect_options: [timeout: to_timeout(second: 5)],
+    retry: false
+  ]
+
   defp client(%UserSession{access_token: token}, endpoint \\ "https://api.spotify.com/v1/") do
     Logger.debug("Current Spotify API client token: #{token}")
     default_opts = [base_url: endpoint, auth: {:bearer, token}]
@@ -327,7 +335,7 @@ defmodule Setlistify.Spotify.API.ExternalClient do
       client_id = Application.fetch_env!(:setlistify, :spotify_client_id)
       client_secret = Application.fetch_env!(:setlistify, :spotify_client_secret)
 
-      default_opts = [base_url: "https://accounts.spotify.com/api/token"]
+      default_opts = [base_url: "https://accounts.spotify.com/api/token"] ++ @session_request_opts
       config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 
       req =
@@ -450,10 +458,8 @@ defmodule Setlistify.Spotify.API.ExternalClient do
         {"peer.service", "spotify"}
       ])
 
-      default_opts = [
-        base_url: "https://api.spotify.com/v1/",
-        auth: {:bearer, tokens.access_token}
-      ]
+      default_opts =
+        [base_url: "https://api.spotify.com/v1/", auth: {:bearer, tokens.access_token}] ++ @session_request_opts
 
       config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 

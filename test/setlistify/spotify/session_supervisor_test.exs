@@ -163,8 +163,15 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       assert {:error, :service_unavailable} = SessionManager.refresh_session(user_id)
       assert {:ok, ^user_session} = SessionManager.get_session(user_id)
 
-      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, :service_unavailable} end)
+      test_pid = self()
+
+      expect(MockClient, :refresh_token, fn "refresh_token" ->
+        send(test_pid, :scheduled_refresh)
+        {:error, :service_unavailable}
+      end)
+
       send(pid, :refresh_token)
+      assert_receive :scheduled_refresh
       assert {:ok, ^user_session} = SessionManager.get_session(user_id)
       assert {:ok, ^pid} = SessionManager.lookup(user_id)
     end

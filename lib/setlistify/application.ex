@@ -25,6 +25,9 @@ defmodule Setlistify.Application do
         SetlistifyWeb.Endpoint,
         # Start the Registry for user session processes
         {Registry, keys: :unique, name: Setlistify.UserSessionRegistry},
+        # Runs token refresh requests so session processes stay responsive. Started
+        # before the sessions that use it, so it shuts down after them.
+        {Task.Supervisor, name: Setlistify.TokenRefreshSupervisor},
         # Start the DynamicSupervisor for user session processes
         {DynamicSupervisor, name: Setlistify.UserSessionSupervisor},
         # Start Caches

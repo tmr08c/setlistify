@@ -286,12 +286,15 @@ defmodule Setlistify.Spotify.SessionManagerTest do
         username: "test_user"
       }
 
+      Phoenix.PubSub.subscribe(Setlistify.PubSub, "user:#{user_id}")
+
       # Start the session process which should trigger a refresh immediately
       {:ok, pid} = SessionManager.start_link({user_id, user_session})
 
       assert Process.alive?(pid)
 
       # Verify the token was refreshed
+      assert_receive {:token_refreshed, _}
       assert {:ok, "refreshed_token"} = SessionManager.get_token(user_id)
     end
   end

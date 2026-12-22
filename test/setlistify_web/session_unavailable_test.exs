@@ -34,9 +34,27 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
     %{user_id: user_id, pid: pid}
   end
 
-  describe "while the Spotify session is busy refreshing" do
+  describe "while Spotify is slow to refresh" do
+    test "a page load is signed in without waiting", %{conn: conn, user_id: user_id, pid: pid} do
+      request = start_slow_refresh(pid)
+
+      conn =
+        conn
+        |> init_test_session(%{auth_provider: "spotify", user_id: user_id})
+        |> get(~p"/")
+
+      assert html_response(conn, 200)
+      assert conn.assigns.current_scope.user_session.access_token == "access_token"
+      refute Phoenix.Flash.get(conn.assigns.flash, :error)
+
+      tokens = %{access_token: "new_access_token", refresh_token: "refresh_token", expires_in: 3600}
+      send(request, {:finish, {:ok, tokens}})
+    end
+  end
+
+  describe "while the Spotify session is too busy to answer" do
     setup %{pid: pid} do
-      start_slow_refresh(pid)
+      :sys.suspend(pid)
       Application.put_env(:setlistify, :session_call_timeout, 50)
 
       on_exit(fn -> DynamicSupervisor.terminate_child(Setlistify.UserSessionSupervisor, pid) end)
@@ -77,12 +95,17 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
 
   describe "when the Spotify session ends while a caller waits" do
     test "get_session returns not found after a rejected refresh token", %{user_id: user_id, pid: pid} do
-      refresher = start_slow_refresh(pid)
-      caller = Task.async(fn -> SessionManager.get_session(user_id) end)
-      await_queued_call(pid)
+      request = start_slow_refresh(pid)
 
       capture_log(fn ->
-        send(refresher, {:finish, {:error, :invalid_token}})
+        # Queue the rejection ahead of the caller
+        :sys.suspend(pid)
+        send(request, {:finish, {:error, :invalid_token}})
+        await_queued_messages(pid, 1)
+        caller = Task.async(fn -> SessionManager.get_session(user_id) end)
+        await_queued_messages(pid, 2)
+        :sys.resume(pid)
+
         assert {:error, :not_found} = Task.await(caller)
       end)
     end
@@ -100,13 +123,13 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
     end
 
     test "a crash still reaches the caller", %{user_id: user_id, pid: pid} do
-      refresher = start_slow_refresh(pid)
+      :sys.suspend(pid)
       Process.flag(:trap_exit, true)
       caller = Task.async(fn -> SessionManager.get_session(user_id) end)
       await_queued_call(pid)
 
       capture_log(fn ->
-        send(refresher, :crash)
+        GenServer.stop(pid, {%RuntimeError{message: "boom"}, []})
         assert {:exit, {{%RuntimeError{}, _}, _}} = Task.yield(caller)
       end)
     end
@@ -148,7 +171,7 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
     end
   end
 
-  # Leaves the session process inside a refresh request until told how it ends.
+  # Starts a refresh whose request stays open until told how it ends.
   defp start_slow_refresh(pid) do
     test_pid = self()
 
@@ -157,23 +180,24 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
 
       receive do
         {:finish, result} -> result
-        :crash -> raise "boom"
       end
     end)
 
     send(pid, :refresh_token)
-    assert_receive {:refreshing, refresher}
-    refresher
+    assert_receive {:refreshing, request}
+    request
   end
 
-  defp await_queued_call(pid) do
+  defp await_queued_call(pid), do: await_queued_messages(pid, 1)
+
+  defp await_queued_messages(pid, count) do
     case Process.info(pid, :message_queue_len) do
-      {:message_queue_len, 0} ->
-        Process.sleep(1)
-        await_queued_call(pid)
+      {:message_queue_len, length} when length >= count ->
+        :ok
 
       _ ->
-        :ok
+        Process.sleep(1)
+        await_queued_messages(pid, count)
     end
   end
 end
