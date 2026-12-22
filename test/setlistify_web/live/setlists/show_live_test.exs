@@ -297,7 +297,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
              view |> element("button", "Create Playlist") |> render_click()
   end
 
-  defp log_in_spotify_user_viewing(conn, songs) do
+  defp log_in_spotify_user_viewing(conn, songs, encore \\ []) do
     user_id = unique_user_id()
     setlist_id = Ecto.UUID.generate()
     # Track searches are cached and de-duplicated by artist and title, so a
@@ -320,7 +320,9 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
          artist: artist,
          venue: %{name: "some venue", location: %{city: "Houston", state: "TX", country: "United States"}},
          date: ~D[2024-01-01],
-         sets: [%{name: nil, songs: Enum.map(songs, &%{title: &1})}]
+         sets:
+           [%{name: nil, songs: Enum.map(songs, &%{title: &1})}] ++
+             if(encore == [], do: [], else: [%{name: nil, encore: 1, songs: Enum.map(encore, &%{title: &1})}])
        }}
     end)
 
@@ -346,34 +348,72 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     pid
   end
 
-  # Returns once the LiveView has handled the result of the released search
-  defp release_search(view, pid, result) do
-    ref = Process.monitor(pid)
-    send(pid, {:release, result})
-    assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
+  # Returns once the LiveView has handled the result of the released search.
+  # The held pid belongs to the cache, so monitor the song's own search task,
+  # which sends the result to the LiveView before it exits.
+  defp release_search(view, key, search_pid, result) do
+    {_ref, task, _kind} = :sys.get_state(view.pid).socket.private.live_async[[key]]
+    ref = Process.monitor(task)
+    send(search_pid, {:release, result})
+    assert_receive {:DOWN, ^ref, :process, ^task, _reason}
     render(view)
   end
 
   test "the playlist cannot be created from the button until every search finishes", %{conn: conn} do
-    {conn, _user_session, path} = log_in_spotify_user_viewing(conn, ["first", "second"])
-    expect_held_searches(2)
+    {conn, _user_session, path} = log_in_spotify_user_viewing(conn, ["first"], ["second", "third"])
+    expect_held_searches(3)
 
     {:ok, view, _html} = live(conn, path)
     first = held_search("first")
     second = held_search("second")
+    third = held_search("third")
 
+    assert has_element?(view, "#create-playlist[disabled]", "Searching for songs...")
+    assert has_element?(view, "#create-playlist .hero-arrow-path.animate-spin")
+
+    release_search(view, :song_1_1, third, %{track_id: "spotify:track:3"})
+
+    assert has_element?(view, "#set-1 li:nth-child(2) [aria-label='found matching song']")
     assert has_element?(view, "#create-playlist[disabled]")
-    assert has_element?(view, "#create-playlist-status", "Still searching for songs")
 
-    release_search(view, first, %{track_id: "spotify:track:1"})
+    release_search(view, :song_0_0, first, %{track_id: "spotify:track:1"})
 
+    assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='found matching song']")
     assert has_element?(view, "#create-playlist[disabled]")
 
     send(second, {:release, %{track_id: "spotify:track:2"}})
     render_async(view)
 
+    assert has_element?(view, "#create-playlist:not([disabled])", "Create Playlist")
+    assert has_element?(view, "#create-playlist .hero-musical-note")
+    assert has_element?(view, "#create-playlist span", "Creating playlist...")
+  end
+
+  test "searches that take too long are stopped and the found songs can be used", %{conn: conn} do
+    {conn, user_session, path} = log_in_spotify_user_viewing(conn, ["found", "stuck"])
+    expect_held_searches(2)
+
+    {:ok, view, _html} = live(conn, path)
+    found = held_search("found")
+    held_search("stuck")
+    release_search(view, :song_0_0, found, %{track_id: "spotify:track:1"})
+
+    send(view.pid, :stop_searches)
+
+    assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='found matching song']")
+    assert has_element?(view, "#set-0 li:nth-child(2) [aria-label='search failed']")
     assert has_element?(view, "#create-playlist:not([disabled])")
-    refute has_element?(view, "#create-playlist-status", "Still searching for songs")
+
+    Spotify.API.MockClient
+    |> expect(:create_playlist, fn ^user_session, _name, _description ->
+      {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
+    end)
+    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id", ["spotify:track:1"] ->
+      {:ok, :tracks_added}
+    end)
+
+    assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
+             view |> element("#create-playlist") |> render_click()
   end
 
   test "a create_playlist event sent during searches is refused", %{conn: conn} do
@@ -383,7 +423,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     {:ok, view, _html} = live(conn, path)
     first = held_search("first")
     second = held_search("second")
-    release_search(view, first, %{track_id: "spotify:track:1"})
+    release_search(view, :song_0_0, first, %{track_id: "spotify:track:1"})
 
     # No playlist expectations are set yet, so any playlist call fails the test
     render_click(view, "create_playlist")

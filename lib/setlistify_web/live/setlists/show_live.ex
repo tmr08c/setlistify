@@ -12,6 +12,8 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
   require OpenTelemetry.Tracer
   require OpentelemetryPhoenixLiveViewProcessPropagator.LiveView
 
+  @search_timeout to_timeout(second: 20)
+
   def mount(%{"id" => id}, _session, socket) do
     case SetlistFm.API.get_setlist(id) do
       {:ok, setlist} ->
@@ -59,6 +61,16 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
       true ->
         create_and_populate_playlist(socket, current_scope.user_session)
     end
+  end
+
+  # Searches still running are cancelled, which marks those songs as failed
+  def handle_info(:stop_searches, socket) do
+    socket =
+      socket.assigns.sets
+      |> songs_with_keys()
+      |> Enum.reduce(socket, fn {key, _, _, _}, socket -> cancel_async(socket, socket.assigns[key]) end)
+
+    {:noreply, socket}
   end
 
   def render(assigns) do
@@ -154,7 +166,7 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
               <div class="space-y-4">
                 <p id="create-playlist-status" class="text-gray-400 mb-4">
                   <%= if @searching? do %>
-                    Still searching for songs. You can create your playlist once the search finishes.
+                    You can create your playlist once the search finishes.
                   <% else %>
                     Ready to create your playlist? We'll add all available tracks to your music library.
                   <% end %>
@@ -166,7 +178,16 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
                   class="w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
                   disabled={@searching?}
                 >
-                  <.icon name="hero-musical-note" class="mr-2" /> Create Playlist
+                  <%= if @searching? do %>
+                    <.icon name="hero-arrow-path" class="mr-2 animate-spin" /> Searching for songs...
+                  <% else %>
+                    <span class="phx-click-loading:hidden">
+                      <.icon name="hero-musical-note" class="mr-2" /> Create Playlist
+                    </span>
+                    <span class="hidden phx-click-loading:inline">
+                      <.icon name="hero-arrow-path" class="mr-2 animate-spin" /> Creating playlist...
+                    </span>
+                  <% end %>
                 </.button>
               </div>
             <% else %>
@@ -183,6 +204,7 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
 
   defp maybe_start_song_searches(socket, setlist, current_scope) do
     if Scope.authenticated?(current_scope) do
+      if connected?(socket), do: Process.send_after(self(), :stop_searches, @search_timeout)
       start_song_searches(socket, setlist, current_scope.user_session)
     else
       socket
