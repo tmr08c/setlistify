@@ -5,7 +5,8 @@ defmodule Setlistify.LogRedactor do
   A crash report holds raw terms that struct `Inspect` rules can't cover: the
   last message (LiveView event params, or the socket and its cookie session when
   mounting fails), plain assigns, and stacktrace arguments. This walks the report
-  and replaces any string stored under a name containing "token".
+  and replaces any string stored under a name containing "token", plus the query
+  string of any `Plug.Conn`.
 
   It only sees structured reports. Tokens already interpolated into a message
   string, or held as bare values, pass through.
@@ -19,6 +20,10 @@ defmodule Setlistify.LogRedactor do
 
   def filter(%{msg: {:report, report}} = event, _opts), do: %{event | msg: {:report, redact(report)}}
   def filter(event, _opts), do: event
+
+  # Cowboy's crash message prints the query string, which holds the OAuth code on the callback
+  defp redact(%Plug.Conn{query_string: query} = conn) when query not in ["", @filtered],
+    do: redact(%{conn | query_string: @filtered})
 
   # :maps.map keeps __struct__, so structs stay structs
   defp redact(%{} = map), do: :maps.map(&redact_value/2, map)
