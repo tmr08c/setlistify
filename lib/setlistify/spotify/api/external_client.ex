@@ -382,7 +382,7 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   def refresh_to_user_session(refresh_token) do
     case refresh_token(refresh_token) do
       {:ok, tokens} ->
-        build_user_session_from_tokens(tokens)
+        build_user_session_from_tokens(tokens, @session_request_opts)
 
       {:error, reason} ->
         Logger.error("Failed to refresh token: #{inspect(reason)}")
@@ -452,14 +452,13 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   end
 
   # Helper function to fetch user profile and create UserSession from tokens
-  defp build_user_session_from_tokens(tokens) do
+  defp build_user_session_from_tokens(tokens, request_opts \\ []) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.ExternalClient.build_user_session_from_tokens" do
       OpenTelemetry.Tracer.set_attributes([
         {"peer.service", "spotify"}
       ])
 
-      default_opts =
-        [base_url: "https://api.spotify.com/v1/", auth: {:bearer, tokens.access_token}] ++ @session_request_opts
+      default_opts = [base_url: "https://api.spotify.com/v1/", auth: {:bearer, tokens.access_token}] ++ request_opts
 
       config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 

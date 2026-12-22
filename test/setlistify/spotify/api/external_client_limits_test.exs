@@ -47,6 +47,21 @@ defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
     refute_received {:request, _}
   end
 
+  test "keeps retries when signing in" do
+    Application.put_env(:setlistify, :spotify_req_options, plug: {Req.Test, MySpotifyStub}, retry_delay: 0)
+
+    tokens = %{"access_token" => "a", "refresh_token" => "r", "expires_in" => 3600}
+    Req.Test.expect(MySpotifyStub, &Req.Test.json(&1, tokens))
+    Req.Test.expect(MySpotifyStub, &Plug.Conn.send_resp(&1, 503, ""))
+    Req.Test.expect(MySpotifyStub, &Req.Test.json(&1, %{"id" => "user_1", "display_name" => "Test User"}))
+
+    capture_log(fn ->
+      assert {:ok, %{user_id: "user_1"}} = ExternalClient.exchange_code("code", "http://localhost/callback")
+    end)
+
+    Req.Test.verify!()
+  end
+
   test "configured options take precedence" do
     record_requests(receive_timeout: 10)
 
