@@ -333,7 +333,7 @@ encrypted cookie.
   refresh token, then `SessionSupervisor.start_user_token/2`
 - Long-lived token: on missing session, verify the stored user token and call
   `API.build_user_session/2` (or `/3`), then `SessionSupervisor.start_user_token/2`
-- If anything fails (verification error, refresh failure), `clear_session/1` and
+- If anything fails (decrypt error, refresh failure), `clear_session/1` and
   `put_flash(:error, ...)` before returning
 
 ---
