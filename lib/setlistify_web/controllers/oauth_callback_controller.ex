@@ -60,8 +60,6 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   alias Setlistify.Spotify
   alias SetlistifyWeb.UserAuth
 
-  require OpenTelemetry.Tracer
-
   def new(conn, %{"provider" => "spotify", "code" => code, "state" => state}) do
     # The request span records the query string, which holds the authorization code
     OpenTelemetry.Tracer.set_attribute(:"url.query", "[FILTERED]")
