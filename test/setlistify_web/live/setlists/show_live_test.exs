@@ -283,7 +283,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     render_async(view)
 
     assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='found matching song']")
-    assert has_element?(view, "#set-0 li:nth-child(2) [aria-label='search failed']")
+    assert has_element?(view, "#set-0 li:nth-child(2) .hero-exclamation-triangle-mini[aria-label='search failed']")
 
     Spotify.API.MockClient
     |> expect(:create_playlist, fn ^user_session, _name, _description ->
@@ -295,6 +295,49 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
 
     assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
              view |> element("button", "Create Playlist") |> render_click()
+  end
+
+  test "no playlist is created when no song was found", %{conn: conn} do
+    user_id = unique_user_id()
+    setlist_id = Ecto.UUID.generate()
+
+    user_session = %UserSession{
+      access_token: "token",
+      refresh_token: "refresh_token",
+      expires_at: System.system_time(:second) + 3600,
+      user_id: user_id,
+      username: "username"
+    }
+
+    {:ok, _pid} = SessionManager.start_link({user_id, user_session})
+    conn = log_in_user(conn, %{id: user_id})
+
+    expect(MockClient, :get_setlist, 1, fn ^setlist_id ->
+      {:ok,
+       %{
+         artist: "some artist",
+         venue: %{name: "some venue", location: %{city: "Houston", state: "TX", country: "United States"}},
+         date: ~D[2024-01-01],
+         sets: [%{name: nil, songs: [%{title: "unmatched"}, %{title: "errored"}]}]
+       }}
+    end)
+
+    expect(Spotify.API.MockClient, :search_for_track, 2, fn
+      _user_session, _artist, "unmatched", _cover -> nil
+      _user_session, _artist, "errored", _cover -> {:error, :unauthorized}
+    end)
+
+    {:ok, view, _html} = live(conn, ~p"/setlist/#{setlist_id}")
+    render_async(view)
+
+    assert has_element?(view, "#set-0 li:nth-child(1) .hero-x-mark-mini[aria-label='no matching song found']")
+
+    expect(Spotify.API.MockClient, :create_playlist, 0, fn _, _, _ -> flunk("created a playlist") end)
+    expect(Spotify.API.MockClient, :add_tracks_to_playlist, 0, fn _, _, _ -> flunk("added tracks") end)
+
+    view |> element("button", "Create Playlist") |> render_click()
+
+    assert has_element?(view, "#flash-error", "No songs were found, so no playlist was created.")
   end
 
   defp log_in_apple_music_user(conn, user_id) do

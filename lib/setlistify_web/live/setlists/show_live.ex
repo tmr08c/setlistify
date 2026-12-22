@@ -103,8 +103,8 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
                             </:loading>
                             <:failed :let={_failure}>
                               <.icon
-                                name="hero-x-mark-mini"
-                                class="h-4 w-4 text-red-500"
+                                name="hero-exclamation-triangle-mini"
+                                class="h-4 w-4 text-amber-500"
                                 aria-label="search failed"
                               />
                             </:failed>
@@ -208,20 +208,24 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
                 cover_artist
               )
 
-            search_result(atom_key, result, set_index, song_index)
+            search_result(atom_key, result)
           end
         end
       )
     end)
   end
 
-  defp search_result(_key, {:error, reason}, _set_index, _song_index), do: {:error, reason}
-
-  defp search_result(key, track_info, set_index, song_index) do
-    {:ok, %{key => %{track_info: track_info, set_index: set_index, song_index: song_index}}}
-  end
+  defp search_result(_key, {:error, _} = error), do: error
+  defp search_result(key, track_info), do: {:ok, %{key => %{track_info: track_info}}}
 
   defp create_and_populate_playlist(socket, user_session) do
+    case collect_track_ids(socket.assigns) do
+      [] -> {:noreply, put_flash(socket, :error, "No songs were found, so no playlist was created.")}
+      track_ids -> create_and_populate_playlist(socket, user_session, track_ids)
+    end
+  end
+
+  defp create_and_populate_playlist(socket, user_session, track_ids) do
     name = "#{socket.assigns.artist} @ #{socket.assigns.venue_name} (#{socket.assigns.date})"
 
     description =
@@ -229,8 +233,6 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
 
     case MusicService.API.create_playlist(user_session, name, description) do
       {:ok, %{id: playlist_id, external_url: external_url}} ->
-        track_ids = collect_track_ids(socket.assigns)
-
         case MusicService.API.add_tracks_to_playlist(user_session, playlist_id, track_ids) do
           {:ok, _} ->
             {:noreply,
