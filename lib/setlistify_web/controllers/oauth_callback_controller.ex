@@ -67,7 +67,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
 
       case Spotify.API.exchange_code(code, redirect_uri) do
         {:ok, user_session} ->
-          # Sign the token for session storage
+          # Create encrypted token for session storage
           encrypted_refresh_token =
             Phoenix.Token.sign(
               SetlistifyWeb.Endpoint,
