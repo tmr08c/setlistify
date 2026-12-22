@@ -170,7 +170,7 @@ defmodule Setlistify.Spotify.SessionManager do
   @doc """
   Refreshes the token for a specific user and returns the updated UserSession.
   """
-  @spec refresh_session(binary()) :: {:ok, UserSession.t()} | {:error, atom()}
+  @spec refresh_session(binary()) :: {:ok, UserSession.t()} | {:error, term()}
   def refresh_session(user_id) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.SessionManager.refresh_session" do
       OpenTelemetry.Tracer.set_attributes([

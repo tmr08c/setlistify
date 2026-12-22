@@ -172,7 +172,7 @@ defmodule SetlistifyWeb.Plugs.RestoreSpotifyTokenTest do
       encrypted_token =
         Phoenix.Token.sign(SetlistifyWeb.Endpoint, TokenSalts.spotify_refresh_token(), @refresh_token)
 
-      expect(MockClient, :refresh_to_user_session, fn @refresh_token -> {:error, :service_unavailable} end)
+      expect(MockClient, :refresh_to_user_session, fn @refresh_token -> {:error, :failed_to_fetch_profile} end)
 
       conn =
         conn

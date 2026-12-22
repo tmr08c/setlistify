@@ -159,11 +159,13 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       user_id: user_id,
       user_session: user_session
     } do
-      pid = start_session_with_failing_refresh(user_id, user_session, :service_unavailable)
-      assert {:error, :service_unavailable} = SessionManager.refresh_session(user_id)
+      # What the real client returns when the token request gets a 503
+      reason = {:ok, %Req.Response{status: 503}}
+      pid = start_session_with_failing_refresh(user_id, user_session, reason)
+      assert {:error, ^reason} = SessionManager.refresh_session(user_id)
       assert {:ok, ^user_session} = SessionManager.get_session(user_id)
 
-      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, :service_unavailable} end)
+      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, reason} end)
       send(pid, :refresh_token)
       assert {:ok, ^user_session} = SessionManager.get_session(user_id)
       assert {:ok, ^pid} = SessionManager.lookup(user_id)
