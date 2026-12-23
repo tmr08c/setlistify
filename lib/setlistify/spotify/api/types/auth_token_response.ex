@@ -21,7 +21,6 @@ defmodule Spotify.API.Types.TokenResponse do
           refresh_token: String.t()
         }
 
-  # Keeps tokens out of crash reports and logs
   @derive {Inspect, except: [:access_token, :refresh_token]}
   @enforce_keys [:access_token, :expires_in, :refresh_token]
   defstruct @enforce_keys

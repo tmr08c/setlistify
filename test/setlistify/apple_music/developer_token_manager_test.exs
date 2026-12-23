@@ -153,8 +153,6 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManagerTest do
   end
 
   describe "what gets logged when signing fails" do
-    # Each of these fails inside a different library call with the key, or part
-    # of it, as an argument.
     for {name, pem} <- [
           {"not a string", {:secret, "FAKE-KEY-MATERIAL"}},
           {"a map", %{"FAKE-KEY-MATERIAL" => true}},

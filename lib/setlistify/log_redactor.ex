@@ -21,11 +21,9 @@ defmodule Setlistify.LogRedactor do
   def filter(%{msg: {:report, report}} = event, _opts), do: %{event | msg: {:report, redact(report)}}
   def filter(event, _opts), do: event
 
-  # Cowboy's crash message prints the query string, which holds the OAuth code on the callback
   defp redact(%Plug.Conn{query_string: query} = conn) when query not in ["", @filtered],
     do: redact(%{conn | query_string: @filtered})
 
-  # :maps.map keeps __struct__, so structs stay structs
   defp redact(%{} = map), do: :maps.map(&redact_value/2, map)
   # Not Enum.map, which raises on the improper lists that iodata can contain
   defp redact([head | tail]), do: [redact(head) | redact(tail)]

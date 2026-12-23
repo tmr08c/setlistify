@@ -107,7 +107,6 @@ defmodule SetlistifyWeb.Auth.LiveHooks do
      |> Phoenix.Component.assign(:apple_music_storefront, storefront)}
   end
 
-  # Falling through to the LiveView would crash it with the token in the event params
   defp handle_apple_music_authorized("apple_music_authorized", _params, socket) do
     handle_apple_music_auth_failed("apple_music_auth_failed", %{}, socket)
   end

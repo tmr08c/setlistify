@@ -402,8 +402,6 @@ defmodule Setlistify.Spotify.SessionManager do
         {:ok, new_tokens} ->
           schedule_refresh(new_tokens.expires_in - @refresh_buffer)
 
-          # struct/2 drops keys such as :expires_in. A struct with an unknown key is
-          # inspected as a plain map, which would print the tokens.
           new_state = struct(state, Map.put(new_tokens, :expires_at, timestamp() + new_tokens.expires_in))
 
           # Broadcast token refresh event to interested LiveViews

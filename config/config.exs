@@ -28,8 +28,6 @@ config :opentelemetry, :resource,
     namespace: "setlistify"
   ]
 
-# Matched as substrings of parameter names. "code" and "state" are the OAuth
-# callback's, "token" covers user, access, refresh and CSRF tokens.
 config :phoenix, :filter_parameters, ["password", "secret", "token", "code", "state"]
 
 # Use Elixir's built-in JSON module for Phoenix

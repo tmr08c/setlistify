@@ -61,7 +61,6 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   alias SetlistifyWeb.UserAuth
 
   def new(conn, %{"provider" => "spotify", "code" => code, "state" => state}) do
-    # The request span records the query string, which holds the authorization code
     OpenTelemetry.Tracer.set_attribute(:"url.query", "[FILTERED]")
 
     if state == get_session(conn, :oauth_state) do
