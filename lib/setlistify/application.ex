@@ -10,6 +10,7 @@ defmodule Setlistify.Application do
   @impl true
   def start(_type, _args) do
     Setlistify.Observability.setup()
+    Setlistify.LogRedactor.install()
 
     children =
       [
@@ -25,6 +26,7 @@ defmodule Setlistify.Application do
         SetlistifyWeb.Endpoint,
         # Start the Registry for user session processes
         {Registry, keys: :unique, name: Setlistify.UserSessionRegistry},
+        {Task.Supervisor, name: Setlistify.TokenRefreshSupervisor},
         # Start the DynamicSupervisor for user session processes
         {DynamicSupervisor, name: Setlistify.UserSessionSupervisor},
         # Start Caches

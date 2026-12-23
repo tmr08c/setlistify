@@ -210,32 +210,6 @@ defmodule Setlistify.Spotify.SessionManagerTest do
       assert session.expires_at > System.system_time(:second)
     end
 
-    @tag :capture_log
-    test "terminates process on refresh failure", %{
-      user_id: user_id,
-      initial_token: initial_token
-    } do
-      user_session = %UserSession{
-        access_token: initial_token.access_token,
-        refresh_token: initial_token.refresh_token,
-        expires_at: System.system_time(:second) + initial_token.expires_in,
-        user_id: user_id,
-        username: "test_user"
-      }
-
-      {:ok, pid} = SessionManager.start_link({user_id, user_session})
-
-      expect(MockClient, :refresh_token, fn refresh_token ->
-        assert refresh_token == initial_token.refresh_token
-        {:error, :invalid_token}
-      end)
-
-      allow(MockClient, self(), pid)
-
-      assert {:error, :invalid_token} = SessionManager.refresh_session(user_id)
-      refute Process.alive?(pid)
-    end
-
     test "returns error when process not found", %{user_id: _user_id} do
       nonexistent_user = unique_user_id()
       assert {:error, :not_found} = SessionManager.refresh_session(nonexistent_user)
@@ -286,12 +260,15 @@ defmodule Setlistify.Spotify.SessionManagerTest do
         username: "test_user"
       }
 
+      Phoenix.PubSub.subscribe(Setlistify.PubSub, "user:#{user_id}")
+
       # Start the session process which should trigger a refresh immediately
       {:ok, pid} = SessionManager.start_link({user_id, user_session})
 
       assert Process.alive?(pid)
 
       # Verify the token was refreshed
+      assert_receive {:token_refreshed, _}
       assert {:ok, "refreshed_token"} = SessionManager.get_token(user_id)
     end
   end

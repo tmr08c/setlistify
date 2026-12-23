@@ -50,6 +50,7 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
             retry_interval_ms: pos_integer()
           }
 
+    @derive {Inspect, except: [:token]}
     @enforce_keys [:retry_interval_ms]
     defstruct [:token, :expires_at, :timer_ref, :retry_interval_ms]
   end
@@ -167,12 +168,14 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
     e -> {:error, {e, __STACKTRACE__}}
   end
 
+  # The exception's message is left out because it can contain the private key
   defp log_token_error(phase, {exception, stacktrace}) when phase in [:generate, :refresh, :regenerate, :retry] do
     Logger.error("""
     Apple Music sign-in is DISABLED — DeveloperTokenManager failed to #{phase} token.
     Fix APPLE_MUSIC_PRIVATE_KEY (PKCS#8 PEM), APPLE_MUSIC_KEY_ID, and APPLE_MUSIC_TEAM_ID, then restart.
 
-    #{Exception.format(:error, exception, stacktrace)}\
+    ** (#{inspect(exception.__struct__)})
+    #{stacktrace |> Plug.Crypto.prune_args_from_stacktrace() |> Exception.format_stacktrace()}\
     """)
   end
 
