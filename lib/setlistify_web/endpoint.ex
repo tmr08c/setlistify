@@ -1,9 +1,6 @@
 defmodule SetlistifyWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :setlistify
 
-  # The session cookie holds users' music provider tokens, so keep :encryption_salt
-  # set. Changing it (or secret_key_base) signs everyone out; changing only
-  # :signing_salt does not.
   @session_options [
     store: :cookie,
     key: "_setlistify_key",

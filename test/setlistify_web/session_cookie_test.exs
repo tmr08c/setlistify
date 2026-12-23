@@ -1,5 +1,4 @@
 defmodule SetlistifyWeb.SessionCookieTest do
-  # Uses real Set-Cookie / Cookie headers: init_test_session/2 bypasses the cookie store
   use SetlistifyWeb.ConnCase, async: false
 
   import Hammox
@@ -78,7 +77,6 @@ defmodule SetlistifyWeb.SessionCookieTest do
     }
   end
 
-  # Decodes every base64 segment, recursively, so nested signed tokens are inspected too
   defp refute_reveals(data, secret) do
     refute data =~ secret, "found the secret in: #{inspect(data)}"
 
