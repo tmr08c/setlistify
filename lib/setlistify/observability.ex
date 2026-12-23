@@ -5,8 +5,6 @@ defmodule Setlistify.Observability do
 
   alias Setlistify.LogRedactor
 
-  require Logger
-
   def setup do
     :ok = :opentelemetry_cowboy.setup()
     :ok = OpentelemetryPhoenix.setup(adapter: :cowboy2, liveview: false)

@@ -182,6 +182,10 @@ if use_grafana_cloud do
       grafana_agent: [
         working_directory: "/tmp/prom_ex",
         config_opts: [
+          # PromEx's default grpc_port, "123456", is not a valid port
+          agent_port: "4040",
+          grpc_port: "9095",
+
           # Local metrics server config
           metrics_server_path: "/metrics",
           metrics_server_port: String.to_integer(System.get_env("PROM_EX_PORT", "9568")),

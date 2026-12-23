@@ -5,7 +5,7 @@ defmodule Setlistify.MixProject do
     [
       app: :setlistify,
       version: "0.1.0",
-      elixir: "~> 1.19",
+      elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       listeners: [Phoenix.CodeReloader],
@@ -44,33 +44,33 @@ defmodule Setlistify.MixProject do
     [
       {:dotenv_parser, "~> 2.0", only: [:dev, :test]},
       {:cachex, "~> 4.1"},
-      {:dialyxir, "~> 1.0", only: [:dev, :test], runtime: false},
-      {:esbuild, "~> 0.5", runtime: Mix.env() == :dev},
-      {:ex_doc, "~> 0.30", only: :dev, runtime: false},
-      {:finch, "~> 0.13"},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
+      {:finch, "~> 0.25"},
       {:lazy_html, "~> 0.1", only: :test},
-      {:gettext, "~> 0.20"},
-      {:hammox, "~> 0.7", only: :test},
+      {:gettext, "~> 1.1"},
+      {:hammox, "~> 1.0", only: :test},
       {:heroicons,
        github: "tailwindlabs/heroicons", tag: "v2.2.0", sparse: "optimized", app: false, compile: false, depth: 1},
       {:logger_backends, "~> 1.0"},
       {:phoenix, "~> 1.8", override: true},
-      {:phoenix_ecto, "~> 4.4"},
-      {:phoenix_html, "~> 4.1"},
-      {:phoenix_live_dashboard, "~> 0.8"},
-      {:phoenix_live_reload, "~> 1.2", only: :dev},
-      {:phoenix_live_view, "~> 1.1"},
-      {:plug_cowboy, "~> 2.5"},
-      {:req, "~> 0.3"},
-      {:tailwind, "~> 0.3", runtime: Mix.env() == :dev},
-      {:telemetry_metrics, "~> 0.6"},
-      {:telemetry_poller, "~> 1.0"},
-      {:prom_ex, "~> 1.9"},
+      {:phoenix_ecto, "~> 4.7"},
+      {:phoenix_html, "~> 4.4"},
+      {:phoenix_live_dashboard, "~> 0.9"},
+      {:phoenix_live_reload, "~> 1.7", only: :dev},
+      {:phoenix_live_view, "~> 1.2"},
+      {:plug_cowboy, "~> 2.9"},
+      {:req, "~> 0.7"},
+      {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
+      {:telemetry_metrics, "~> 1.2"},
+      {:telemetry_poller, "~> 1.3"},
+      {:prom_ex, "~> 1.12"},
 
       # OpenTelemetry
-      {:opentelemetry_exporter, "~> 1.8"},
-      {:opentelemetry, "~> 1.3"},
-      {:opentelemetry_api, "~> 1.4"},
+      {:opentelemetry_exporter, "~> 1.11"},
+      {:opentelemetry, "~> 1.7"},
+      {:opentelemetry_api, "~> 1.5"},
 
       # Framework Integrations
       {:opentelemetry_cowboy, "~> 1.0"},
@@ -79,17 +79,17 @@ defmodule Setlistify.MixProject do
       {:opentelemetry_req, "~> 1.0.0"},
 
       # Telemetry
-      {:telemetry, "~> 1.2"},
+      {:telemetry, "~> 1.4"},
 
       # Logging - enabled in Phase 2
       {:opentelemetry_logger_metadata, "~> 0.2.0"},
 
       # Code quality
-      {:styler, "~> 1.11", only: [:dev, :test], runtime: false},
+      {:styler, "~> 1.12", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
 
       # Tidewave - AI assistant for development
-      {:tidewave, "~> 0.5", only: :dev},
+      {:tidewave, "~> 0.9", only: :dev},
 
       # OpenTelemetry LiveView Process Propagation
       {:opentelemetry_phoenix_live_view_process_propagator, "~> 0.1"}
