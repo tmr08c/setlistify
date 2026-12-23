@@ -55,6 +55,5 @@ defmodule Setlistify.SessionRegistry do
   catch
     :exit, {:timeout, {GenServer, :call, _}} -> {:error, :timeout}
     :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal, :shutdown] -> {:error, :not_found}
-    :exit, {{:shutdown, _}, {GenServer, :call, _}} -> {:error, :not_found}
   end
 end

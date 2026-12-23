@@ -73,16 +73,20 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
       end)
     end
 
-    for reason <- [:shutdown, {:shutdown, :closed}] do
-      test "get_session returns not found when stopped with #{inspect(reason)}", %{user_id: user_id, pid: pid} do
-        :sys.suspend(pid)
-        caller = Task.async(fn -> SessionManager.get_session(user_id) end)
-        await_queued_call(pid)
+    test "get_session returns not found when the session is shut down", %{user_id: user_id, pid: pid} do
+      :sys.suspend(pid)
+      caller = Task.async(fn -> SessionManager.get_session(user_id) end)
+      await_queued_call(pid)
 
-        GenServer.stop(pid, unquote(Macro.escape(reason)))
+      GenServer.stop(pid, :shutdown)
 
-        assert {:error, :not_found} = Task.await(caller)
-      end
+      assert {:error, :not_found} = Task.await(caller)
+    end
+
+    test "a session that ended after being looked up is not found", %{pid: pid} do
+      GenServer.stop(pid)
+
+      assert {:error, :not_found} = SessionRegistry.call(pid, :get_session)
     end
 
     test "a crash still reaches the caller", %{user_id: user_id, pid: pid} do
