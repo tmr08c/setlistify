@@ -80,7 +80,7 @@ defmodule SetlistifyWeb.SessionCookieTest do
   defp refute_reveals(data, secret) do
     refute data =~ secret, "found the secret in: #{inspect(data)}"
 
-    for part <- String.split(data, "."), {:ok, decoded} <- [Base.url_decode64(part, padding: false)] do
+    for part <- String.split(data, ".", trim: true), {:ok, decoded} <- [Base.url_decode64(part, padding: false)] do
       refute_reveals(decoded, secret)
     end
   end
