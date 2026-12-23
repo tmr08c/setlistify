@@ -477,7 +477,7 @@ Each PR is independently mergeable. Issues numbered in dependency order. **Updat
    - Controller tests: state mismatch, missing verifier, success, exchange failure
 
 6. **#143 — feat: `RestoreTidalToken` plug + router wiring**
-   - Mirrors `RestoreSpotifyToken`, guarded by `auth_provider == "tidal"`; verifies refresh token; if no live session process, calls `refresh_to_user_session/1` then `start_user_token/2`; clears session + flashes on failure
+   - Mirrors `RestoreSpotifyToken`, guarded by `auth_provider == "tidal"`; verifies refresh token; if no live session process, calls `refresh_to_user_session/1` then `start_user_token/2`; clears the session and flashes only when the refresh token is rejected, and keeps the session on temporary failures
    - *(Phase 0 update)* `refresh_to_user_session/1` derives `user_id` + `country_code` from the new access-token JWT (not `/me`), and preserves the existing refresh token in the resulting struct (no rotation per spike)
    - Added to `:browser` pipeline after the Apple Music plug
    - Plug tests parallel to `restore_spotify_token_test.exs`
