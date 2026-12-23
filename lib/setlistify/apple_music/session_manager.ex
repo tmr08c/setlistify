@@ -8,8 +8,7 @@ defmodule Setlistify.AppleMusic.SessionManager do
   there is no refresh timer, no scheduled token rotation, and no PubSub
   broadcast on token change.
 
-  The supervisor never restarts a session: a restart would bring back the original,
-  stale tokens. The restore plugs rebuild a session from the cookie instead.
+  The supervisor never restarts a session. The restore plug rebuilds it from the cookie.
   """
 
   @behaviour Setlistify.UserSessionManager
