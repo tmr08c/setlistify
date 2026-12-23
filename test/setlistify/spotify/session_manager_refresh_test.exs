@@ -145,6 +145,31 @@ defmodule Setlistify.Spotify.SessionManagerRefreshTest do
     refute_received {:token_refreshed, _}
   end
 
+  test "a scheduled refresh that comes due as another fails waits for the retry", %{pid: pid} do
+    test_pid = self()
+    expect_slow_refresh(pid)
+    send(pid, :refresh_token)
+    assert_receive {:refreshing, request}
+
+    stub(MockClient, :refresh_token, fn _ ->
+      send(test_pid, :second_request)
+      {:error, :unavailable}
+    end)
+
+    :sys.suspend(pid)
+    :erlang.trace(pid, true, [:receive])
+    send(request, {:finish, {:error, :unavailable}})
+    assert_receive {:trace, ^pid, :receive, {_ref, {:error, :unavailable}}}
+    send(pid, :refresh_token)
+    :erlang.trace(pid, false, [:receive])
+
+    capture_log(fn ->
+      :sys.resume(pid)
+      assert_in_delta scheduled_in(pid), 60, 2
+      refute_receive :second_request, 50
+    end)
+  end
+
   test "a crashing refresh keeps the session and does not log the reason", context do
     %{pid: pid, user_id: user_id, session: session} = context
     expect_slow_refresh(pid)

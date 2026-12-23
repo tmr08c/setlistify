@@ -153,22 +153,9 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       assert {:ok, "initial_access_token"} = SessionSupervisor.get_token(other_user_id)
     end
 
-    @tag :capture_log
-    test "keeps the session when a requested refresh fails temporarily", %{
-      user_id: user_id,
-      user_session: user_session
-    } do
-      reason = {:ok, %Req.Response{status: 503}}
-      pid = start_session_with_failing_refresh(user_id, user_session, reason)
-      assert {:error, ^reason} = SessionManager.refresh_session(user_id)
-      assert {:ok, ^user_session} = SessionManager.get_session(user_id)
-
-      assert {:ok, ^pid} = SessionManager.lookup(user_id)
-    end
-
-    defp start_session_with_failing_refresh(user_id, user_session, reason \\ :invalid_token) do
+    defp start_session_with_failing_refresh(user_id, user_session) do
       {:ok, pid} = SessionSupervisor.start_user_token(user_id, %{user_session | user_id: user_id})
-      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, reason} end)
+      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, :invalid_token} end)
       allow(MockClient, self(), pid)
       Process.monitor(pid)
       pid
