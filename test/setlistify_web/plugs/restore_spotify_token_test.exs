@@ -167,5 +167,23 @@ defmodule SetlistifyWeb.Plugs.RestoreSpotifyTokenTest do
       # After a refresh failure, the session should not exist
       assert {:error, :not_found} = SessionManager.get_session(user_id)
     end
+
+    test "keeps the login cookie when Spotify is temporarily unavailable", %{conn: conn, user_id: user_id} do
+      encrypted_token =
+        Phoenix.Token.sign(SetlistifyWeb.Endpoint, TokenSalts.spotify_refresh_token(), @refresh_token)
+
+      expect(MockClient, :refresh_to_user_session, fn @refresh_token -> {:error, :failed_to_fetch_profile} end)
+
+      conn =
+        conn
+        |> init_test_session(%{auth_provider: "spotify", user_id: user_id, refresh_token: encrypted_token})
+        |> fetch_flash()
+        |> RestoreSpotifyToken.call([])
+
+      refute conn.halted
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "reach Spotify"
+      assert get_session(conn, :user_id) == user_id
+      assert get_session(conn, :refresh_token) == encrypted_token
+    end
   end
 end

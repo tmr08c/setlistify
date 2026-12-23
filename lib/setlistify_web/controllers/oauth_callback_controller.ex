@@ -138,7 +138,10 @@ defmodule SetlistifyWeb.OAuthCallbackController do
     |> redirect(external: uri)
   end
 
-  defp maybe_put_redirect_to(conn, %{"redirect_to" => to}) when to != "" do
+  # The session is stored in a cookie, which can hold at most 4096 bytes
+  @max_redirect_to_bytes 2048
+  defp maybe_put_redirect_to(conn, %{"redirect_to" => to})
+       when is_binary(to) and to != "" and byte_size(to) <= @max_redirect_to_bytes do
     put_session(conn, :redirect_to, to)
   end
 

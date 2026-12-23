@@ -360,4 +360,85 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
       assert redirected_to(conn) =~ "/playlists"
     end
   end
+
+  describe "redirect_to after sign-in" do
+    @unsafe [
+      "https://evil.example/phish",
+      "//evil.example/phish",
+      "///evil.example/phish",
+      "/\\evil.example/phish",
+      "/\t/evil.example/phish",
+      "http://www.example.com@evil.example/phish",
+      "http://www.example.com//evil.example/phish",
+      "http://www.example.com.evil.example/phish",
+      "/%09/evil.example/phish",
+      "/setlists?query=a/%09b",
+      "/" <> String.duplicate("a", 5000),
+      "javascript:alert(1)",
+      "javascript://www.example.com/%0aalert(1)",
+      "evil.example/phish",
+      ["https://evil.example/phish"],
+      %{"a" => "https://evil.example/phish"}
+    ]
+
+    @safe [
+      {"http://www.example.com/setlists?query=radiohead&page=2", "/setlists?query=radiohead&page=2"},
+      {"http://www.example.com", "/"},
+      {"https://www.example.com/setlist/12345", "/setlist/12345"},
+      {"/setlist/12345?a=b", "/setlist/12345?a=b"},
+      {"/", "/"},
+      {"", "/"}
+    ]
+
+    test "ignores unsafe locations for Spotify", %{conn: conn} do
+      for redirect_to <- @unsafe do
+        assert {redirect_to, sign_in_with_spotify(conn, redirect_to)} == {redirect_to, "/"}
+      end
+    end
+
+    test "ignores unsafe locations for Apple Music", %{conn: conn} do
+      for redirect_to <- @unsafe do
+        assert {redirect_to, sign_in_with_apple_music(conn, redirect_to)} == {redirect_to, "/"}
+      end
+    end
+
+    test "returns to same-origin locations", %{conn: conn} do
+      for {redirect_to, expected} <- @safe do
+        assert {redirect_to, sign_in_with_spotify(conn, redirect_to)} == {redirect_to, expected}
+        assert {redirect_to, sign_in_with_apple_music(conn, redirect_to)} == {redirect_to, expected}
+      end
+    end
+
+    defp sign_in_with_spotify(conn, redirect_to) do
+      user_id = "user_#{System.unique_integer([:positive])}"
+
+      expect(MockClient, :exchange_code, fn "test_code", _redirect_uri ->
+        {:ok,
+         %UserSession{
+           access_token: "access",
+           refresh_token: "refresh",
+           expires_at: System.system_time(:second) + 3600,
+           user_id: user_id,
+           username: user_id
+         }}
+      end)
+
+      conn = get(conn, "/signin/spotify", %{"redirect_to" => redirect_to})
+      state = get_session(conn, :oauth_state)
+
+      conn
+      |> get("/oauth/callbacks/spotify", %{"code" => "test_code", "state" => state})
+      |> redirected_to()
+    end
+
+    defp sign_in_with_apple_music(conn, redirect_to) do
+      conn
+      |> post("/oauth/callbacks/apple_music", %{
+        "user_token" => "token",
+        "storefront" => "us",
+        "redirect_to" => redirect_to
+      })
+      |> redirected_to()
+    end
+  end
 end
