@@ -61,6 +61,8 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   alias SetlistifyWeb.UserAuth
 
   def new(conn, %{"provider" => "spotify", "code" => code, "state" => state}) do
+    OpenTelemetry.Tracer.set_attribute(:"url.query", "[FILTERED]")
+
     if state == get_session(conn, :oauth_state) do
       # Exchange authorization code for access and refresh tokens
       redirect_uri = url(~p"/oauth/callbacks/spotify")

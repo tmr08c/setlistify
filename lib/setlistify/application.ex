@@ -10,6 +10,7 @@ defmodule Setlistify.Application do
   @impl true
   def start(_type, _args) do
     Setlistify.Observability.setup()
+    Setlistify.LogRedactor.install()
 
     children =
       [

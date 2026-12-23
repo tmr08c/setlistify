@@ -11,6 +11,7 @@ defmodule Setlistify.Spotify.UserSession do
           username: String.t()
         }
 
+  @derive {Inspect, except: [:access_token, :refresh_token]}
   @enforce_keys [:access_token, :refresh_token, :expires_at, :user_id, :username]
   defstruct [:access_token, :refresh_token, :expires_at, :user_id, :username]
 end
