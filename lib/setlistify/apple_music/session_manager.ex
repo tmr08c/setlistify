@@ -7,11 +7,13 @@ defmodule Setlistify.AppleMusic.SessionManager do
   server-side refresh endpoint. This GenServer stores the session as-is —
   there is no refresh timer, no scheduled token rotation, and no PubSub
   broadcast on token change.
+
+  The supervisor never restarts a session. The restore plug rebuilds it from the cookie.
   """
 
   @behaviour Setlistify.UserSessionManager
 
-  use GenServer
+  use GenServer, restart: :temporary
 
   alias Setlistify.AppleMusic.UserSession
   alias Setlistify.SessionRegistry
