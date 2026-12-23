@@ -78,8 +78,32 @@ defmodule SetlistifyWeb.UserAuth do
     |> put_session(:user_token, user_token)
     |> put_session(:storefront, storefront)
     |> put_session(:live_socket_id, "users_sessions:#{user_id}")
-    |> redirect(external: redirect_to || url(~p"/"))
+    |> redirect(to: local_path(conn, redirect_to) || ~p"/")
   end
+
+  defp local_path(conn, location) when is_binary(location) do
+    with {:ok, uri} <- URI.new(location),
+         true <- same_origin?(uri, conn),
+         path = path_and_query(uri),
+         true <- safe_path?(path) do
+      path
+    else
+      _ -> nil
+    end
+  end
+
+  defp local_path(_conn, _location), do: nil
+
+  defp same_origin?(%URI{scheme: nil, host: nil}, _conn), do: true
+  defp same_origin?(%URI{scheme: scheme, host: host}, conn), do: scheme in ["http", "https"] and host == conn.host
+
+  defp path_and_query(%URI{path: path, query: nil}), do: path || "/"
+  defp path_and_query(%URI{path: path, query: query}), do: "#{path || "/"}?#{query}"
+
+  # Browsers can read these as the start of another host, and `redirect/2` raises on them
+  defp safe_path?("//" <> _), do: false
+  defp safe_path?("/" <> _ = path), do: not String.contains?(path, ["\\", "/\t", "/%09"])
+  defp safe_path?(_), do: false
 
   # This function renews the session ID and erases the whole
   # session to avoid fixation attacks. If there is any data
