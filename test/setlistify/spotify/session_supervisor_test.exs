@@ -1,8 +1,11 @@
 defmodule Setlistify.Spotify.SessionSupervisorTest do
   use ExUnit.Case, async: true
 
+  import Hammox
   import Setlistify.Test.RegistryHelpers
 
+  alias Setlistify.Spotify.API.MockClient
+  alias Setlistify.Spotify.SessionManager
   alias Setlistify.Spotify.SessionSupervisor
   alias Setlistify.Spotify.UserSession
 
@@ -100,6 +103,86 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       Process.sleep(1)
 
       refute_in_registry({:spotify, user_id})
+    end
+  end
+
+  describe "failed token refresh" do
+    setup :verify_on_exit!
+
+    @tag :capture_log
+    test "ends the session instead of restarting it with stale tokens", %{
+      user_id: user_id,
+      user_session: user_session
+    } do
+      pid = start_session_with_failing_refresh(user_id, user_session)
+
+      assert {:error, :invalid_token} = SessionManager.refresh_session(user_id)
+
+      assert_ended(pid, user_id)
+    end
+
+    @tag :capture_log
+    test "ends the session when a scheduled refresh fails", %{
+      user_id: user_id,
+      user_session: user_session
+    } do
+      pid = start_session_with_failing_refresh(user_id, user_session)
+
+      send(pid, :refresh_token)
+
+      assert_ended(pid, user_id)
+    end
+
+    @tag :capture_log
+    test "does not affect other users, even when many refreshes fail", %{
+      user_id: other_user_id,
+      user_session: user_session
+    } do
+      supervisor = Process.whereis(Setlistify.UserSessionSupervisor)
+      {:ok, other_pid} = SessionSupervisor.start_user_token(other_user_id, user_session)
+
+      for _ <- 1..5 do
+        user_id = uniq_user_id()
+        pid = start_session_with_failing_refresh(user_id, user_session)
+        assert {:error, :invalid_token} = SessionManager.refresh_session(user_id)
+        assert_ended(pid, user_id)
+      end
+
+      assert Process.whereis(Setlistify.UserSessionSupervisor) == supervisor
+      assert {:ok, ^other_pid} = SessionManager.lookup(other_user_id)
+      assert {:ok, "initial_access_token"} = SessionSupervisor.get_token(other_user_id)
+    end
+
+    @tag :capture_log
+    test "keeps the session when the failure is temporary", %{
+      user_id: user_id,
+      user_session: user_session
+    } do
+      reason = {:ok, %Req.Response{status: 503}}
+      pid = start_session_with_failing_refresh(user_id, user_session, reason)
+      assert {:error, ^reason} = SessionManager.refresh_session(user_id)
+      assert {:ok, ^user_session} = SessionManager.get_session(user_id)
+
+      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, reason} end)
+      send(pid, :refresh_token)
+      assert {:ok, ^user_session} = SessionManager.get_session(user_id)
+      assert {:ok, ^pid} = SessionManager.lookup(user_id)
+    end
+
+    defp start_session_with_failing_refresh(user_id, user_session, reason \\ :invalid_token) do
+      {:ok, pid} = SessionSupervisor.start_user_token(user_id, %{user_session | user_id: user_id})
+      expect(MockClient, :refresh_token, fn "refresh_token" -> {:error, reason} end)
+      allow(MockClient, self(), pid)
+      Process.monitor(pid)
+      pid
+    end
+
+    defp assert_ended(pid, user_id) do
+      assert_receive {:DOWN, _ref, :process, ^pid, :normal}, 1000
+
+      # The supervisor handles messages in order, so any restart is done once this returns
+      DynamicSupervisor.count_children(Setlistify.UserSessionSupervisor)
+      refute_in_registry({:spotify, user_id}, max_attempts: 20)
     end
   end
 
