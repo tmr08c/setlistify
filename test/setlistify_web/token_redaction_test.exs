@@ -27,6 +27,45 @@ defmodule SetlistifyWeb.TokenRedactionTest do
     end)
   end
 
+  defp exception_attributes(span_name) do
+    assert_receive {:span, span(name: ^span_name, events: events)}
+    [{:event, _time, :exception, attributes}] = :otel_events.list(events)
+    :otel_attributes.map(attributes)
+  end
+
+  describe "LiveView exception spans" do
+    setup do
+      :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
+      on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
+    end
+
+    test "leave out the arguments of the failing call", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+
+      render_hook(view, "apple_music_authorized", %{"user_token" => "FAKE-ASSIGNED", "storefront" => "us"})
+      crash_log(fn -> render_hook(view, "unknown_event", %{"user_token" => "FAKE-PARAM"}) end)
+
+      attributes = exception_attributes("SetlistifyWeb.HomeLive.handle_event#unknown_event")
+
+      assert attributes[:"exception.type"] == "Elixir.UndefinedFunctionError"
+      assert attributes[:"exception.stacktrace"] =~ "SetlistifyWeb.HomeLive.handle_event/3"
+      refute inspect(attributes) =~ "FAKE"
+    end
+
+    test "hide tokens in the exception message" do
+      assert_raise KeyError, fn ->
+        :telemetry.span([:phoenix, :live_view, :mount], %{socket: %{view: SetlistifyWeb.HomeLive}}, fn ->
+          raise KeyError, key: :missing, term: %{user_token: "FAKE-TERM"}
+        end)
+      end
+
+      attributes = exception_attributes("SetlistifyWeb.HomeLive.mount")
+
+      assert attributes[:"exception.message"] =~ "key :missing not found"
+      refute inspect(attributes) =~ "FAKE"
+    end
+  end
+
   describe "LiveView crash reports" do
     test "hide the Apple Music token held in assigns and sent in event params", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
