@@ -39,7 +39,7 @@ defmodule Setlistify.Spotify.API do
 
   @callback refresh_token(String.t()) ::
               {:ok, %{access_token: String.t(), refresh_token: String.t(), expires_in: integer()}}
-              | {:error, atom()}
+              | {:error, term()}
   def refresh_token(refresh_token) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.refresh_token" do
       OpenTelemetry.Tracer.set_attributes([
@@ -68,7 +68,7 @@ defmodule Setlistify.Spotify.API do
 
   @callback refresh_to_user_session(String.t()) ::
               {:ok, UserSession.t()}
-              | {:error, atom()}
+              | {:error, term()}
   def refresh_to_user_session(refresh_token) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.refresh_to_user_session" do
       OpenTelemetry.Tracer.set_attributes([

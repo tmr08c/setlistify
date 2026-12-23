@@ -2,6 +2,8 @@
 
 @plugin "../vendor/heroicons";
 
+@custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
+
 /* This file is for your main application CSS */
 
 /* Bouncing animation */
