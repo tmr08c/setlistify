@@ -37,7 +37,14 @@ defmodule SetlistifyWeb.Plugs.RestoreSpotifyToken do
           {:ok, _pid} = SessionSupervisor.start_user_token(user_id, user_session)
           conn
 
-        {:error, _reason} ->
+        {:error, reason} when reason != :invalid_token ->
+          Phoenix.Controller.put_flash(
+            conn,
+            :error,
+            "We couldn't reach Spotify. Please reload the page to try again."
+          )
+
+        {:error, :invalid_token} ->
           conn
           |> clear_session()
           |> Phoenix.Controller.put_flash(
