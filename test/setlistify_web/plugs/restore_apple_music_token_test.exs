@@ -60,6 +60,21 @@ defmodule SetlistifyWeb.Plugs.RestoreAppleMusicTokenTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :error) == nil
     end
 
+    test "keeps the login when the session process times out", %{conn: conn, user_id: user_id} do
+      Registry.register(Setlistify.UserSessionRegistry, {:apple_music, user_id}, nil)
+
+      conn =
+        conn
+        |> init_test_session(%{auth_provider: "apple_music", user_id: user_id, user_token: "encrypted"})
+        |> fetch_flash()
+
+      plug = Task.async(fn -> RestoreAppleMusicToken.call(conn, []) end)
+      assert_receive {:"$gen_call", from, :get_session}
+      GenServer.reply(from, {:error, :timeout})
+
+      assert Task.await(plug) == conn
+    end
+
     test "restores session process from valid encrypted user_token", %{
       conn: conn,
       user_id: user_id

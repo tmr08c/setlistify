@@ -67,9 +67,15 @@ defmodule Setlistify.AppleMusic.SessionManager do
 
       case SessionRegistry.lookup(:apple_music, user_id) do
         {:ok, pid} ->
-          result = {:ok, GenServer.call(pid, :get_session)}
-          OpenTelemetry.Tracer.set_status(:ok, "")
-          result
+          case SessionRegistry.call(pid, :get_session) do
+            %UserSession{} = session ->
+              OpenTelemetry.Tracer.set_status(:ok, "")
+              {:ok, session}
+
+            {:error, reason} = error ->
+              OpenTelemetry.Tracer.set_status(:error, "Failed to get session: #{inspect(reason)}")
+              error
+          end
 
         :error ->
           OpenTelemetry.Tracer.set_status(:error, "Session not found")
