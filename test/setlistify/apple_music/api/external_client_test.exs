@@ -277,6 +277,18 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
   end
 
   describe "create_playlist/3" do
+    test "reads a reply that Apple compressed without being asked" do
+      Req.Test.stub(MyAppleMusicStub, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("content-type", "application/json")
+        |> Plug.Conn.put_resp_header("content-encoding", "gzip")
+        |> Plug.Conn.send_resp(201, :zlib.gzip(@create_playlist_response))
+      end)
+
+      assert {:ok, %{id: _, external_url: _}} =
+               ExternalClient.create_playlist(@user_session, "My Playlist", "A description")
+    end
+
     test "creates a playlist and returns id and external_url" do
       Req.Test.stub(MyAppleMusicStub, fn
         %{request_path: "/v1/me/library/playlists", method: "POST"} = conn ->
