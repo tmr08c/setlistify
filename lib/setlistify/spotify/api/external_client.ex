@@ -8,8 +8,6 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   require Logger
   require OpenTelemetry.Tracer
 
-  # Restoring a session makes these requests while a page load waits, so they fail
-  # fast instead of using Req's longer timeout and retries.
   @session_request_opts [
     receive_timeout: to_timeout(second: 5),
     connect_options: [timeout: to_timeout(second: 5)],

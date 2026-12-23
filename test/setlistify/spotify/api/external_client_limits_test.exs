@@ -1,5 +1,4 @@
 defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
-  # Not async: replaces the Req options for the whole application.
   use Setlistify.DataCase, async: false
 
   import ExUnit.CaptureLog
@@ -11,8 +10,6 @@ defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
     on_exit(fn -> Application.put_env(:setlistify, :spotify_req_options, original) end)
   end
 
-  # Records each request. Without the test config's `retry: false`, only the
-  # client's own options stop Req from retrying.
   defp record_requests(extra_opts \\ []) do
     test_pid = self()
 

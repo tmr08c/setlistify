@@ -1,5 +1,4 @@
 defmodule SetlistifyWeb.SessionUnavailableTest do
-  # Not async: uses global mocks so the session process can reach them.
   use SetlistifyWeb.ConnCase, async: false
 
   import ExUnit.CaptureLog
@@ -63,7 +62,6 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
       request = start_slow_refresh(pid)
 
       capture_log(fn ->
-        # Queue the rejection ahead of the caller
         :sys.suspend(pid)
         send(request, {:finish, {:error, :invalid_token}})
         await_queued_messages(pid, 1)
@@ -121,7 +119,6 @@ defmodule SetlistifyWeb.SessionUnavailableTest do
     end
   end
 
-  # Starts a refresh whose request stays open until told how it ends.
   defp start_slow_refresh(pid) do
     test_pid = self()
 

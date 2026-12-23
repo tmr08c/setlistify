@@ -268,9 +268,6 @@ defmodule Setlistify.Spotify.SessionManager do
   end
 
   # Server Callbacks
-  #
-  # State is the current session, the refresh timer, and the refresh in flight
-  # (nil, or its task ref, the callers waiting on it, and whether the timer asked for it).
 
   @impl true
   def init({user_id, %UserSession{} = session}) do
@@ -360,7 +357,6 @@ defmodule Setlistify.Spotify.SessionManager do
     finish_refresh(result, state)
   end
 
-  # The task catches its own exceptions, so this means it was killed from outside
   @impl true
   def handle_info({:DOWN, ref, :process, _pid, _reason}, %{refresh: %{ref: ref}} = state) do
     Logger.error("Token refresh crashed", %{user_id: state.session.user_id})
@@ -387,7 +383,6 @@ defmodule Setlistify.Spotify.SessionManager do
   defp reschedule_refresh(state, after_seconds) do
     if state.timer, do: Process.cancel_timer(state.timer)
 
-    # The timer may have fired already, leaving its message queued
     receive do
       :refresh_token -> :ok
     after
@@ -399,7 +394,6 @@ defmodule Setlistify.Spotify.SessionManager do
 
   defp timestamp, do: System.system_time(:second)
 
-  # Only one refresh runs at a time. Later requests share its result.
   defp ensure_refreshing(%{refresh: nil, session: session} = state) do
     %{user_id: user_id, refresh_token: refresh_token} = session
     otel_ctx = OpenTelemetry.Ctx.get_current()
@@ -415,8 +409,7 @@ defmodule Setlistify.Spotify.SessionManager do
 
   defp ensure_refreshing(state), do: state
 
-  # Runs in the task. Exceptions are caught here because a task crash report would
-  # include the reason and stacktrace, which can contain tokens.
+  # Exceptions are caught because the task's crash report could contain tokens
   defp request_new_tokens(user_id, refresh_token) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.SessionManager.do_refresh_token" do
       OpenTelemetry.Tracer.set_attributes([
@@ -477,7 +470,6 @@ defmodule Setlistify.Spotify.SessionManager do
     reply_all(refresh.waiters, error)
     state = %{state | refresh: nil}
 
-    # Only a rejected refresh token is final. Other failures may be temporary.
     cond do
       reason == :invalid_token -> {:stop, :normal, state}
       refresh.scheduled? -> {:noreply, reschedule_refresh(state, @retry_after)}

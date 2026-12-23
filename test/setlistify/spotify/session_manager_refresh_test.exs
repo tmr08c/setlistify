@@ -32,8 +32,6 @@ defmodule Setlistify.Spotify.SessionManagerRefreshTest do
     %{user_id: user_id, pid: pid, session: session}
   end
 
-  # The request blocks until the test sends it an outcome. Expecting it once also
-  # fails the test if a second request is made.
   defp expect_slow_refresh(pid) do
     test_pid = self()
 
@@ -135,7 +133,6 @@ defmodule Setlistify.Spotify.SessionManagerRefreshTest do
     [caller] = start_refresh_callers(pid, user_id, 1)
     assert_receive {:refreshing, request}
 
-    # What the real client returns when the token request gets a 503
     reason = {:ok, %Req.Response{status: 503}}
 
     capture_log(fn ->
