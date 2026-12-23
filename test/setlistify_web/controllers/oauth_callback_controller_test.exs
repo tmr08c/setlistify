@@ -127,7 +127,6 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
     test "shows an authentication error when the session cannot be started", %{
       test_user: test_user
     } do
-      # Holding the name with a process the supervisor does not own makes every start fail
       {:ok, _} = Registry.register(Setlistify.UserSessionRegistry, {:spotify, test_user}, nil)
 
       expect(MockClient, :exchange_code, fn _code, _redirect_uri ->

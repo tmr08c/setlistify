@@ -8,7 +8,6 @@ defmodule Setlistify.Spotify.SessionSupervisor do
   require Logger
   require OpenTelemetry.Tracer
 
-  # Another sign-in or a restore from the cookie can start a session in between
   @replace_attempts 5
 
   def start_user_token(user_id, tokens_or_session) do
@@ -83,10 +82,7 @@ defmodule Setlistify.Spotify.SessionSupervisor do
     end
   end
 
-  # Ending the process rather than updating it also discards its refresh timer
   defp replace_user_token(user_id, session, attempts) do
-    # Not stop_user_token/1, which records an error span when there is no session.
-    # A process that exits after the lookup just makes terminate_child return an error.
     with {:ok, pid} <- SessionManager.lookup(user_id) do
       DynamicSupervisor.terminate_child(Setlistify.UserSessionSupervisor, pid)
     end
@@ -100,7 +96,6 @@ defmodule Setlistify.Spotify.SessionSupervisor do
         OpenTelemetry.Tracer.set_status(:ok, "")
         {:ok, pid}
 
-      # Another process took the name after the stop, and may hold older tokens
       {:error, {:already_started, _pid}} when attempts > 1 ->
         replace_user_token(user_id, session, attempts - 1)
 

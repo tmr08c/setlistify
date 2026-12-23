@@ -1,5 +1,4 @@
 defmodule Setlistify.Spotify.SessionSupervisorTest do
-  # async: false because :otel_simple_processor.set_exporter/2 is global
   use ExUnit.Case, async: false
 
   import Setlistify.Test.RegistryHelpers
@@ -82,7 +81,6 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
 
       assert {:ok, _pid} = SessionSupervisor.replace_user_token(user_id, user_session)
 
-      # Child spans end, and so arrive, before this one
       assert_receive {:span, span(name: "Setlistify.Spotify.SessionSupervisor.replace_user_token")}
       refute_received {:span, span(status: {:status, :error, _})}
     end
