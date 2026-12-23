@@ -353,16 +353,22 @@ defmodule Setlistify.Spotify.API.ExternalClient do
         )
 
       case result do
-        {:ok, %{status: 200, body: body}} ->
+        {:ok, %{status: 200, body: %{"access_token" => access_token, "expires_in" => expires_in} = body}}
+        when is_binary(access_token) and is_integer(expires_in) ->
           Logger.info("Successfully refreshed token")
           OpenTelemetry.Tracer.set_status(:ok, "")
 
           {:ok,
            %{
-             access_token: body["access_token"],
+             access_token: access_token,
              refresh_token: body["refresh_token"] || refresh_token,
-             expires_in: body["expires_in"]
+             expires_in: expires_in
            }}
+
+        {:ok, %{status: 200}} ->
+          Logger.error("Token refresh returned an invalid response")
+          OpenTelemetry.Tracer.set_status(:error, "Invalid response format")
+          {:error, :invalid_response}
 
         {:ok, %{status: status}} when status in [400, 401] ->
           Logger.error("Token refresh failed with status #{status}")

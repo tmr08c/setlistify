@@ -1,6 +1,7 @@
 defmodule Setlistify.Spotify.Api.ExternalClientTest do
   use Setlistify.DataCase, async: true
 
+  import ExUnit.CaptureLog
   import Hammox
 
   alias Setlistify.Spotify.API.ExternalClient
@@ -396,6 +397,20 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
       end)
 
       assert {:error, _} = ExternalClient.refresh_token("some_token")
+    end
+
+    test "returns an error without logging the token when expires_in is not an integer" do
+      for extra <- [%{}, %{"expires_in" => "3600"}] do
+        Req.Test.expect(MySpotifyStub, &Req.Test.json(&1, Map.put(extra, "access_token", "leaked_token")))
+
+        log =
+          capture_log(fn ->
+            assert {:error, :invalid_response} = ExternalClient.refresh_token("some_token")
+          end)
+
+        assert log =~ "Token refresh returned an invalid response"
+        refute log =~ "leaked_token"
+      end
     end
   end
 
