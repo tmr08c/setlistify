@@ -273,23 +273,24 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
     description =
       "Created by Setlistify: #{socket.assigns.artist} at #{socket.assigns.venue_name} on #{socket.assigns.date}"
 
-    case MusicService.API.create_playlist(user_session, name, description) do
-      {:ok, %{id: playlist_id, external_url: external_url}} ->
-        case MusicService.API.add_tracks_to_playlist(user_session, playlist_id, track_ids) do
-          {:ok, _} ->
-            {:noreply,
-             push_navigate(socket,
-               to: ~p"/playlists?provider=#{provider(user_session)}&url=#{external_url}"
-             )}
-
-          {:error, reason} ->
-            {:noreply, put_flash(socket, :error, "Failed to add tracks to playlist: #{inspect(reason)}")}
-        end
+    case MusicService.API.create_playlist(user_session, name, description, track_ids) do
+      {:ok, %{external_url: external_url}} ->
+        {:noreply, push_navigate(socket, to: ~p"/playlists?provider=#{provider(user_session)}&url=#{external_url}")}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to create playlist: #{inspect(reason)}")}
+        {:noreply, put_flash(socket, :error, playlist_error(reason))}
     end
   end
+
+  defp playlist_error(:tracks_addition_failed) do
+    "Your playlist was created, but we couldn't add the songs. Delete the empty playlist before you try again."
+  end
+
+  defp playlist_error(:playlist_unconfirmed) do
+    "Your playlist may have been created. Check your library before you try again."
+  end
+
+  defp playlist_error(_reason), do: "We couldn't create your playlist. Please try again."
 
   defp collect_track_ids(assigns) do
     assigns.sets

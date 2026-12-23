@@ -224,8 +224,8 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     render_async(view)
 
     # Mock playlist creation
-    Spotify.API.MockClient
-    |> expect(:create_playlist, fn ^user_session, name, description ->
+    expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, name, description, tracks ->
+      assert tracks == ["spotify:track:123"]
       formatted_date = Date.to_iso8601(Date.utc_today())
       assert name =~ artist
       assert name =~ venue
@@ -237,10 +237,6 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
       assert description =~ formatted_date
 
       {:ok, %{id: "playlist_id_123", external_url: external_url}}
-    end)
-    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id_123", tracks ->
-      assert tracks == ["spotify:track:123"]
-      {:ok, :tracks_added}
     end)
 
     result = view |> element("button", "Create Playlist") |> render_click()
@@ -285,12 +281,8 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='found matching song']")
     assert has_element?(view, "#set-0 li:nth-child(2) .hero-exclamation-triangle-mini[aria-label='search failed']")
 
-    Spotify.API.MockClient
-    |> expect(:create_playlist, fn ^user_session, _name, _description ->
+    expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, _name, _description, ["spotify:track:123"] ->
       {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
-    end)
-    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id", ["spotify:track:123"] ->
-      {:ok, :tracks_added}
     end)
 
     assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
@@ -399,12 +391,8 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     assert has_element?(view, "#set-0 li:nth-child(2) [aria-label='search failed']")
     assert has_element?(view, "#create-playlist:not([disabled])")
 
-    Spotify.API.MockClient
-    |> expect(:create_playlist, fn ^user_session, _name, _description ->
+    expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, _name, _description, ["spotify:track:1"] ->
       {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
-    end)
-    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id", ["spotify:track:1"] ->
-      {:ok, :tracks_added}
     end)
 
     assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
@@ -427,17 +415,33 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     send(second, {:release, %{track_id: "spotify:track:2"}})
     render_async(view)
 
-    Spotify.API.MockClient
-    |> expect(:create_playlist, fn ^user_session, _name, _description ->
-      {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
-    end)
-    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id", tracks ->
+    expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, _name, _description, tracks ->
       assert tracks == ["spotify:track:1", "spotify:track:2"]
-      {:ok, :tracks_added}
+      {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
     end)
 
     assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
              view |> element("#create-playlist") |> render_click()
+  end
+
+  for {reason, message} <- [
+        tracks_addition_failed: "Delete the empty playlist before you try again",
+        playlist_unconfirmed: "Check your library before you try again",
+        playlist_creation_failed: "We couldn't create your playlist"
+      ] do
+    test "shows what to do when creating a playlist fails with #{reason}", %{conn: conn} do
+      {conn, _user_session, path} = log_in_spotify_user_viewing(conn, ["found"])
+      expect(Spotify.API.MockClient, :search_for_track, fn _, _, _, _ -> %{track_id: "spotify:track:1"} end)
+
+      {:ok, view, _html} = live(conn, path)
+      render_async(view)
+
+      expect(Spotify.API.MockClient, :create_playlist, fn _, _, _, _ -> {:error, unquote(reason)} end)
+      view |> element("#create-playlist") |> render_click()
+
+      assert has_element?(view, "#flash-error", unquote(message))
+      assert has_element?(view, "#create-playlist:not([disabled])")
+    end
   end
 
   @tag :capture_log
@@ -500,8 +504,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
 
     assert has_element?(view, "#set-0 li:nth-child(1) .hero-x-mark-mini[aria-label='no matching song found']")
 
-    expect(Spotify.API.MockClient, :create_playlist, 0, fn _, _, _ -> flunk("created a playlist") end)
-    expect(Spotify.API.MockClient, :add_tracks_to_playlist, 0, fn _, _, _ -> flunk("added tracks") end)
+    expect(Spotify.API.MockClient, :create_playlist, 0, fn _, _, _, _ -> flunk("created a playlist") end)
 
     view |> element("button", "Create Playlist") |> render_click()
 
@@ -613,8 +616,8 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
 
     render_async(view)
 
-    AppleMusic.API.MockClient
-    |> expect(:create_playlist, fn ^user_session, name, description ->
+    expect(AppleMusic.API.MockClient, :create_playlist, fn ^user_session, name, description, tracks ->
+      assert tracks == ["apple_music:track:456"]
       formatted_date = Date.to_iso8601(Date.utc_today())
       assert name =~ artist
       assert name =~ venue
@@ -626,10 +629,6 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
       assert description =~ formatted_date
 
       {:ok, %{id: "playlist_id_456", external_url: external_url}}
-    end)
-    |> expect(:add_tracks_to_playlist, fn ^user_session, "playlist_id_456", tracks ->
-      assert tracks == ["apple_music:track:456"]
-      {:ok, :tracks_added}
     end)
 
     result = view |> element("button", "Create Playlist") |> render_click()
