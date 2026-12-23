@@ -300,8 +300,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
   defp log_in_spotify_user_viewing(conn, songs, encore \\ []) do
     user_id = unique_user_id()
     setlist_id = Ecto.UUID.generate()
-    # Track searches are cached and de-duplicated by artist and title, so a
-    # unique artist keeps a held search from leaking into another test
+    # Searches are cached by artist and title, so a shared artist would leak between tests
     artist = "artist #{setlist_id}"
 
     user_session = %UserSession{
@@ -329,8 +328,6 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     {log_in_user(conn, %{id: user_id}), user_session, ~p"/setlist/#{setlist_id}"}
   end
 
-  # Each search blocks until the test releases it, so the test controls which
-  # searches are still in flight.
   defp expect_held_searches(count) do
     test_pid = self()
 
@@ -348,9 +345,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     pid
   end
 
-  # Returns once the LiveView has handled the result of the released search.
-  # The held pid belongs to the cache, so monitor the song's own search task,
-  # which sends the result to the LiveView before it exits.
+  # The search runs in a cache process, so wait for the LiveView's own task instead
   defp release_search(view, key, search_pid, result) do
     {_ref, task, _kind} = :sys.get_state(view.pid).socket.private.live_async[[key]]
     ref = Process.monitor(task)
@@ -425,7 +420,6 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     second = held_search("second")
     release_search(view, :song_0_0, first, %{track_id: "spotify:track:1"})
 
-    # No playlist expectations are set yet, so any playlist call fails the test
     render_click(view, "create_playlist")
 
     assert has_element?(view, "#flash-error", "Still searching for songs")

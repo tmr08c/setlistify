@@ -2,7 +2,6 @@
 
 @plugin "../vendor/heroicons";
 
-/* LiveView adds this class until the server answers the click */
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
 
 /* This file is for your main application CSS */

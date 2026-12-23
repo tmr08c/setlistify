@@ -54,7 +54,6 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
       !Scope.authenticated?(current_scope) ->
         {:noreply, put_flash(socket, :error, "Unable to access your music session. Please log in again.")}
 
-      # A disabled button does not stop a client from sending the event
       searching_songs?(socket.assigns) ->
         {:noreply, put_flash(socket, :error, "Still searching for songs. Please try again in a moment.")}
 
@@ -63,7 +62,6 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
     end
   end
 
-  # Searches still running are cancelled, which marks those songs as failed
   def handle_info(:stop_searches, socket) do
     socket =
       socket.assigns.sets
@@ -253,7 +251,6 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
     end
   end
 
-  # Songs without an async assign, as when signed out, are not being searched
   defp searching_songs?(assigns) do
     assigns.sets
     |> songs_with_keys()
