@@ -324,7 +324,6 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
       %{"a" => "https://evil.example/phish"}
     ]
 
-    # The layout sends the full URL of the current page
     @safe [
       {"http://www.example.com/setlists?query=radiohead&page=2", "/setlists?query=radiohead&page=2"},
       {"http://www.example.com", "/"},

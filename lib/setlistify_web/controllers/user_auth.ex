@@ -81,8 +81,6 @@ defmodule SetlistifyWeb.UserAuth do
     |> redirect(to: local_path(conn, redirect_to) || ~p"/")
   end
 
-  # `redirect_to` can come from request params, so only the path and query of a
-  # same-origin location are kept. Returns nil for anything else.
   defp local_path(conn, location) when is_binary(location) do
     with {:ok, uri} <- URI.new(location),
          true <- same_origin?(uri, conn),
