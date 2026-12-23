@@ -168,24 +168,16 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
     e -> {:error, {e, __STACKTRACE__}}
   end
 
+  # The exception's message is left out because it can contain the private key
   defp log_token_error(phase, {exception, stacktrace}) when phase in [:generate, :refresh, :regenerate, :retry] do
     Logger.error("""
     Apple Music sign-in is DISABLED — DeveloperTokenManager failed to #{phase} token.
     Fix APPLE_MUSIC_PRIVATE_KEY (PKCS#8 PEM), APPLE_MUSIC_KEY_ID, and APPLE_MUSIC_TEAM_ID, then restart.
 
     ** (#{inspect(exception.__struct__)})
-    #{stacktrace |> Enum.map(&without_arguments/1) |> Exception.format_stacktrace()}\
+    #{stacktrace |> Plug.Crypto.prune_args_from_stacktrace() |> Exception.format_stacktrace()}\
     """)
   end
-
-  # The private key can appear in an exception's message and in the arguments
-  # held by its stacktrace, so only the exception type and call sites are logged.
-  defp without_arguments({module, function, args, location}) when is_list(args) do
-    {module, function, length(args), location}
-  end
-
-  defp without_arguments({function, args, location}) when is_list(args), do: {function, length(args), location}
-  defp without_arguments(entry), do: entry
 
   defp schedule_refresh(expires_at, existing_timer) do
     if existing_timer, do: Process.cancel_timer(existing_timer)
