@@ -1,10 +1,10 @@
 defmodule SetlistifyWeb.Plugs.RestoreAppleMusicToken do
   @moduledoc """
-  A plug that restores Apple Music session processes from encrypted session tokens.
+  A plug that restores Apple Music session processes from signed session tokens.
 
   This plug checks if an Apple Music session process exists for the user_id stored
   in the session. If not, it reconstructs the `UserSession` from cookie values
-  (user_id, encrypted user_token, storefront) — no network call required.
+  (user_id, signed user_token, storefront) — no network call required.
   """
   import Plug.Conn
 

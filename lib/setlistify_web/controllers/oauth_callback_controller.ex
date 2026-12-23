@@ -48,7 +48,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   ## Security Considerations
 
   - State parameter prevents CSRF attacks by ensuring the callback matches the original request
-  - Tokens are encrypted before storing in session cookies
+  - Tokens are signed, and the session cookie holding them is encrypted
   - Refresh tokens are never exposed to the client
   - SessionManager handles automatic token refresh
   """
@@ -61,6 +61,8 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   alias SetlistifyWeb.UserAuth
 
   def new(conn, %{"provider" => "spotify", "code" => code, "state" => state}) do
+    OpenTelemetry.Tracer.set_attribute(:"url.query", "[FILTERED]")
+
     if state == get_session(conn, :oauth_state) do
       # Exchange authorization code for access and refresh tokens
       redirect_uri = url(~p"/oauth/callbacks/spotify")

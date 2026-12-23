@@ -16,7 +16,6 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   ]
 
   defp client(%UserSession{access_token: token}, endpoint \\ "https://api.spotify.com/v1/") do
-    Logger.debug("Current Spotify API client token: #{token}")
     default_opts = [base_url: endpoint, auth: {:bearer, token}]
     config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 

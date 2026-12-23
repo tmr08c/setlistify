@@ -28,6 +28,8 @@ config :opentelemetry, :resource,
     namespace: "setlistify"
   ]
 
+config :phoenix, :filter_parameters, ["password", "secret", "token", "code", "state"]
+
 # Use Elixir's built-in JSON module for Phoenix
 config :phoenix, :json_library, JSON
 
