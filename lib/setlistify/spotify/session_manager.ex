@@ -8,6 +8,9 @@ defmodule Setlistify.Spotify.SessionManager do
   - Broadcasting token refresh events via PubSub
   - Providing a centralized access point for session data
 
+  The supervisor never restarts a session: a restart would bring back the original,
+  stale tokens. The restore plugs rebuild a session from the cookie instead.
+
   ## Architecture Diagram
 
   ```mermaid
@@ -88,9 +91,6 @@ defmodule Setlistify.Spotify.SessionManager do
 
   @behaviour Setlistify.UserSessionManager
 
-  # Sessions are never restarted by the supervisor: a restart would bring back the
-  # original, stale tokens, and repeated restarts would exceed the restart limit of the
-  # supervisor all users share. The restore plugs rebuild a session from the cookie.
   use GenServer, restart: :temporary
 
   alias Setlistify.SessionRegistry
@@ -103,7 +103,6 @@ defmodule Setlistify.Spotify.SessionManager do
   # Refresh token 5 minutes before expiration
   @refresh_buffer 5 * 60
 
-  # Wait before retrying a scheduled refresh that failed for a temporary reason
   @retry_after 60
 
   # Client API
@@ -352,7 +351,6 @@ defmodule Setlistify.Spotify.SessionManager do
         {:error, reason} = error ->
           OpenTelemetry.Tracer.set_status(:error, "Token refresh failed: #{inspect(reason)}")
 
-          # Only a rejected refresh token is final. Other failures may be temporary.
           if reason == :invalid_token, do: {:stop, :normal, error, state}, else: {:reply, error, state}
       end
     end
