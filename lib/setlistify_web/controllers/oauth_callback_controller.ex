@@ -48,7 +48,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   ## Security Considerations
 
   - State parameter prevents CSRF attacks by ensuring the callback matches the original request
-  - Tokens are encrypted before storing in session cookies
+  - Tokens are signed, and the session cookie holding them is encrypted
   - Refresh tokens are never exposed to the client
   - SessionManager handles automatic token refresh
   """
