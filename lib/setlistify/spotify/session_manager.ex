@@ -143,7 +143,7 @@ defmodule Setlistify.Spotify.SessionManager do
     end
   end
 
-  @spec get_token(binary()) :: {:ok, binary()} | {:error, :not_found}
+  @spec get_token(binary()) :: {:ok, binary()} | {:error, :not_found | :timeout}
   def get_token(user_id) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.SessionManager.get_token" do
       OpenTelemetry.Tracer.set_attributes([
