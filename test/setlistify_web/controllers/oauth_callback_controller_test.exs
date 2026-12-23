@@ -99,6 +99,59 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
       # this part of the flow works.
     end
 
+    test "signing in again replaces the running session's tokens", %{test_user: test_user} do
+      complete_spotify_callback(test_user, "first")
+      conn = complete_spotify_callback(test_user, "second")
+
+      assert get_session(conn, :user_id) == test_user
+
+      assert {:ok, "second_refresh_token"} =
+               Phoenix.Token.verify(
+                 SetlistifyWeb.Endpoint,
+                 TokenSalts.spotify_refresh_token(),
+                 get_session(conn, :refresh_token)
+               )
+
+      assert {:ok,
+              %UserSession{
+                access_token: "second_access_token",
+                refresh_token: "second_refresh_token"
+              }} = SessionManager.get_session(test_user)
+    end
+
+    @tag :capture_log
+    test "shows an authentication error when the session cannot be started", %{
+      test_user: test_user
+    } do
+      {:ok, _} = Registry.register(Setlistify.UserSessionRegistry, {:spotify, test_user}, nil)
+
+      conn = complete_spotify_callback(test_user, "test")
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to authenticate with Spotify"
+      assert redirected_to(conn) == "/"
+      refute get_session(conn, :user_id)
+      refute get_session(conn, :refresh_token)
+    end
+
+    defp complete_spotify_callback(user_id, token_prefix) do
+      expect(MockClient, :exchange_code, fn _code, _redirect_uri ->
+        {:ok,
+         %UserSession{
+           access_token: "#{token_prefix}_access_token",
+           refresh_token: "#{token_prefix}_refresh_token",
+           expires_at: System.system_time(:second) + 3600,
+           user_id: user_id,
+           username: user_id
+         }}
+      end)
+
+      build_conn()
+      |> init_test_session(%{})
+      |> put_session(:oauth_state, "test_state")
+      |> fetch_flash()
+      |> get(~p"/oauth/callbacks/spotify?code=test_code&state=test_state")
+    end
+
     test "sign out stops session process and clears refresh token from session", %{
       conn: conn,
       test_user: test_user
