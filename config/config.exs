@@ -33,6 +33,10 @@ config :phoenix, :filter_parameters, ["password", "secret", "token", "code", "st
 # Use Elixir's built-in JSON module for Phoenix
 config :phoenix, :json_library, JSON
 
+# Apple Music compresses some replies even when not asked to, and Req no longer
+# decompresses by default
+config :req, default_options: [compressed: true]
+
 # Configures the endpoint
 config :setlistify, SetlistifyWeb.Endpoint,
   url: [host: "localhost"],
