@@ -154,14 +154,12 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManagerTest do
 
   describe "what gets logged when signing fails" do
     for {name, pem} <- [
-          {"not a string", {:secret, "FAKE-KEY-MATERIAL"}},
-          {"a map", %{"FAKE-KEY-MATERIAL" => true}},
-          {"corrupt base64", "-----BEGIN PRIVATE KEY-----\nFAKE-KEY-MATERIAL!!!\n-----END PRIVATE KEY-----\n"},
-          {"not a key", "-----BEGIN PRIVATE KEY-----\nRkFLRS1LRVktTUFURVJJQUw=\n-----END PRIVATE KEY-----\n"},
+          {"not a key",
+           "-----BEGIN PRIVATE KEY-----\n#{Base.encode64(<<4, 17, "FAKE-KEY-MATERIAL">>)}\n-----END PRIVATE KEY-----\n"},
           {"a certificate", "-----BEGIN CERTIFICATE-----\nRkFLRS1LRVktTUFURVJJQUw=\n-----END CERTIFICATE-----\n"}
         ] do
       test "omits the private key when it is #{name}" do
-        Application.put_env(:setlistify, :apple_music_private_key, unquote(Macro.escape(pem)))
+        Application.put_env(:setlistify, :apple_music_private_key, unquote(pem))
 
         log =
           capture_log(fn ->

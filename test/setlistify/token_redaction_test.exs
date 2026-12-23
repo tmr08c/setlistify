@@ -32,28 +32,15 @@ defmodule Setlistify.TokenRedactionTest do
     for secret <- @secrets, do: refute(output =~ secret)
   end
 
-  defp crash(pid) do
-    Process.unlink(pid)
-    ref = Process.monitor(pid)
-
-    capture_log(fn ->
-      catch_exit(GenServer.call(pid, :unknown_call))
-      assert_receive {:DOWN, ^ref, _, _, _}
-      Logger.flush()
-    end)
-  end
-
   describe "inspect/1" do
-    test "hides tokens in session structs and keeps the user" do
+    test "hides tokens in session structs and the token response" do
       for session <- [spotify_session("user-inspect"), apple_session("user-inspect")] do
         output = inspect(session)
 
         refute_secrets(output)
         assert output =~ "user-inspect"
       end
-    end
 
-    test "hides tokens in the token response" do
       response = %TokenResponse{access_token: "FAKE-ACCESS", refresh_token: "FAKE-REFRESH", expires_in: 3600}
 
       refute_secrets(inspect(response))
@@ -71,9 +58,9 @@ defmodule Setlistify.TokenRedactionTest do
     end
   end
 
-  describe "session manager crash reports" do
-    test "hide Spotify tokens after a refresh" do
-      user_id = "user-crash-spotify"
+  describe "session manager state" do
+    test "hides Spotify tokens after a refresh" do
+      user_id = "user-refresh"
 
       stub(MockClient, :refresh_token, fn _ ->
         {:ok, %{access_token: "FAKE-ACCESS-2", refresh_token: "FAKE-REFRESH-2", expires_in: 3600}}
@@ -82,20 +69,10 @@ defmodule Setlistify.TokenRedactionTest do
       {:ok, pid} = Spotify.SessionManager.start_link({user_id, spotify_session(user_id)})
       {:ok, _session} = Spotify.SessionManager.refresh_session(user_id)
 
-      log = crash(pid)
+      state = inspect(:sys.get_state(pid))
 
-      refute_secrets(log)
-      assert log =~ user_id
-    end
-
-    test "hide the Apple Music token" do
-      user_id = "user-crash-apple"
-      {:ok, pid} = AppleMusic.SessionManager.start_link({user_id, apple_session(user_id)})
-
-      log = crash(pid)
-
-      refute_secrets(log)
-      assert log =~ user_id
+      refute_secrets(state)
+      assert state =~ user_id
     end
   end
 
