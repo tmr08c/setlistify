@@ -141,7 +141,6 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       supervisor = Process.whereis(Setlistify.UserSessionSupervisor)
       {:ok, other_pid} = SessionSupervisor.start_user_token(other_user_id, user_session)
 
-      # More failures than the supervisor's default restart limit (3 in 5 seconds)
       for _ <- 1..5 do
         user_id = uniq_user_id()
         pid = start_session_with_failing_refresh(user_id, user_session)
@@ -159,7 +158,6 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
       user_id: user_id,
       user_session: user_session
     } do
-      # What the real client returns when the token request gets a 503
       reason = {:ok, %Req.Response{status: 503}}
       pid = start_session_with_failing_refresh(user_id, user_session, reason)
       assert {:error, ^reason} = SessionManager.refresh_session(user_id)
