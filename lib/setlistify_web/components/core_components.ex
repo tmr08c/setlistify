@@ -2,12 +2,6 @@ defmodule SetlistifyWeb.CoreComponents do
   @moduledoc """
   Provides core UI components.
 
-  At first glance, this module may seem daunting, but its goal is to provide
-  core building blocks for your application, such as tables and
-  forms. The components consist mostly of markup and are well-documented
-  with doc strings and declarative assigns. You may customize and style
-  them in any way you want, based on your application growth and needs.
-
   The default components use Tailwind CSS, a utility-first CSS framework.
   See the [Tailwind CSS documentation](https://tailwindcss.com) to learn
   how to customize them or feel free to swap in another framework altogether.
@@ -17,7 +11,6 @@ defmodule SetlistifyWeb.CoreComponents do
   use Phoenix.Component
   use Gettext, backend: SetlistifyWeb.Gettext
 
-  alias Phoenix.HTML.FormField
   alias Phoenix.LiveView.JS
 
   @doc """
@@ -71,279 +64,30 @@ defmodule SetlistifyWeb.CoreComponents do
   @doc """
   Renders a button.
 
-  When `href`, `navigate`, or `patch` is passed, renders a `<.link>` styled as
-  a button. Otherwise renders a `<button>` element.
-
-  Button-only attributes (`type`, `disabled`, `form`, `name`, `value`) have no
-  meaning on a link, so passing them together with `href`, `navigate`, or
-  `patch` raises an `ArgumentError` rather than rendering a link that only
-  looks disabled.
-
   ## Examples
 
       <.button>Send!</.button>
       <.button phx-click="go" class="ml-2">Send!</.button>
-      <.button navigate={~p"/playlists"}>View Playlists</.button>
   """
   attr :type, :string, default: nil
   attr :class, :string, default: nil
-  attr :rest, :global, include: ~w(href navigate patch method download disabled form name value)
+  attr :rest, :global, include: ~w(disabled form name value)
 
   slot :inner_block, required: true
 
-  @button_only_attrs [:disabled, :form, :name, :value]
-
-  def button(%{rest: rest} = assigns) do
-    if rest[:href] || rest[:navigate] || rest[:patch] do
-      validate_link_button!(assigns)
-
-      ~H"""
-      <.link class={[button_classes(), @class]} {@rest}>
-        {render_slot(@inner_block)}
-      </.link>
-      """
-    else
-      ~H"""
-      <button type={@type} class={["phx-submit-loading:opacity-75", button_classes(), @class]} {@rest}>
-        {render_slot(@inner_block)}
-      </button>
-      """
-    end
-  end
-
-  defp validate_link_button!(%{type: type, rest: rest}) do
-    invalid =
-      Enum.filter(@button_only_attrs, &(rest[&1] not in [nil, false])) ++
-        if(type, do: [:type], else: [])
-
-    if invalid != [] do
-      raise ArgumentError,
-            "<.button> with href, navigate, or patch renders a link, which does not support " <>
-              "#{Enum.map_join(invalid, ", ", &inspect/1)}"
-    end
-  end
-
-  defp button_classes do
-    [
-      "inline-flex items-center justify-center rounded-full",
-      "bg-emerald-500 hover:bg-emerald-400 px-8 py-3",
-      "text-base font-semibold text-black transition-colors"
-    ]
-  end
-
-  @doc """
-  Renders an input with label and error messages.
-
-  A `Phoenix.HTML.FormField` may be passed as argument,
-  which is used to retrieve the input name, id, and values.
-  Otherwise all attributes may be passed explicitly.
-
-  ## Types
-
-  This function accepts all HTML input types, considering that:
-
-    * You may also set `type="select"` to render a `<select>` tag
-
-    * `type="checkbox"` is used exclusively to render boolean values
-
-    * For live file uploads, see `Phoenix.Component.live_file_input/1`
-
-  See https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input
-  for more information. Unsupported types, such as radio,
-  are best written directly in your templates.
-
-  ## Examples
-
-      <.input field={@form[:email]} type="email" />
-      <.input name="my-input" errors={["oh no!"]} />
-  """
-  attr :id, :any, default: nil
-  attr :name, :any
-  attr :label, :string, default: nil
-  attr :value, :any
-
-  attr :type, :string,
-    default: "text",
-    values: ~w(checkbox color date datetime-local email file hidden month number password
-               range search select tel text textarea time url week)
-
-  attr :field, FormField, doc: "a form field struct retrieved from the form, for example: @form[:email]"
-
-  attr :errors, :list, default: []
-  attr :checked, :boolean, doc: "the checked flag for checkbox inputs"
-  attr :prompt, :string, default: nil, doc: "the prompt for select inputs"
-  attr :options, :list, doc: "the options to pass to Phoenix.HTML.Form.options_for_select/2"
-  attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
-
-  attr :class, :string, default: nil, doc: "the input class to use over defaults"
-  attr :error_class, :string, default: nil, doc: "the error class to apply over the default error classes"
-
-  attr :rest, :global, include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
-                multiple pattern placeholder readonly required rows size step)
-
-  def input(%{field: %FormField{} = field} = assigns) do
-    errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
-
-    assigns
-    |> assign(field: nil, id: assigns.id || field.id)
-    |> assign(:errors, Enum.map(errors, &translate_error(&1)))
-    |> assign_new(:name, fn -> if assigns.multiple, do: field.name <> "[]", else: field.name end)
-    |> assign_new(:value, fn -> field.value end)
-    |> input()
-  end
-
-  def input(%{type: "hidden"} = assigns) do
+  def button(assigns) do
     ~H"""
-    <input
+    <button
       type={@type}
-      name={@name}
-      id={@id}
-      value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-      class={@class}
+      class={[
+        "phx-submit-loading:opacity-75 rounded-full bg-emerald-500 hover:bg-emerald-400 px-8 py-3",
+        "text-base font-semibold text-black transition-colors",
+        @class
+      ]}
       {@rest}
-    />
-    """
-  end
-
-  def input(%{type: "checkbox"} = assigns) do
-    assigns =
-      assign_new(assigns, :checked, fn ->
-        Phoenix.HTML.Form.normalize_value("checkbox", assigns[:value])
-      end)
-
-    ~H"""
-    <div>
-      <label class="flex items-center gap-4 text-sm leading-6 text-gray-300">
-        <input
-          type="hidden"
-          name={@name}
-          value="false"
-          disabled={@rest[:disabled]}
-          form={@rest[:form]}
-        />
-        <input
-          type="checkbox"
-          id={@id}
-          name={@name}
-          value="true"
-          checked={@checked}
-          class={
-            input_class(
-              assigns,
-              "size-4 rounded accent-emerald-500 focus:outline-2 focus:outline-offset-2 focus:outline-emerald-500",
-              "",
-              "outline-2 outline-offset-2 outline-rose-400 focus:outline-rose-400"
-            )
-          }
-          {@rest}
-        /> {@label}
-      </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
-    </div>
-    """
-  end
-
-  def input(%{type: "select"} = assigns) do
-    ~H"""
-    <div>
-      <.label :if={@label} for={@id}>{@label}</.label>
-      <select
-        id={@id}
-        name={@name}
-        class={
-          input_class(
-            assigns,
-            "mt-2 block w-full rounded-lg border bg-gray-900 text-white focus:ring-2 sm:text-sm",
-            input_valid_border(),
-            input_error_border()
-          )
-        }
-        multiple={@multiple}
-        {@rest}
-      >
-        <option :if={@prompt} value="">{@prompt}</option>
-        {Phoenix.HTML.Form.options_for_select(@options, @value)}
-      </select>
-      <.error :for={msg <- @errors}>{msg}</.error>
-    </div>
-    """
-  end
-
-  def input(%{type: "textarea"} = assigns) do
-    ~H"""
-    <div>
-      <.label :if={@label} for={@id}>{@label}</.label>
-      <textarea
-        id={@id}
-        name={@name}
-        class={
-          input_class(
-            assigns,
-            "mt-2 block w-full rounded-lg border bg-gray-900 text-white focus:ring-2 sm:text-sm sm:leading-6 min-h-[6rem]",
-            input_valid_border(),
-            input_error_border()
-          )
-        }
-        {@rest}
-      >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
-      <.error :for={msg <- @errors}>{msg}</.error>
-    </div>
-    """
-  end
-
-  # All other inputs text, datetime-local, url, password, etc. are handled here...
-  def input(assigns) do
-    ~H"""
-    <div>
-      <.label :if={@label} for={@id}>{@label}</.label>
-      <input
-        type={@type}
-        name={@name}
-        id={@id}
-        value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-        class={
-          input_class(
-            assigns,
-            "mt-2 block w-full rounded-lg border bg-gray-900 text-white focus:ring-2 sm:text-sm sm:leading-6",
-            input_valid_border(),
-            input_error_border()
-          )
-        }
-        {@rest}
-      />
-      <.error :for={msg <- @errors}>{msg}</.error>
-    </div>
-    """
-  end
-
-  defp input_valid_border, do: "border-gray-800 focus:border-emerald-500 focus:ring-emerald-500"
-  defp input_error_border, do: "border-rose-400 focus:border-rose-400 focus:ring-rose-400"
-
-  # Builds an input's class list so that the valid and error color utilities
-  # are mutually exclusive. Both set the same CSS properties, so emitting both
-  # would leave the winner up to Tailwind's stylesheet order.
-  #
-  # A caller-supplied `class` replaces `base` and the valid colors entirely;
-  # `error_class` (or `error`) is added only when there are errors.
-  defp input_class(%{class: class, error_class: error_class, errors: errors}, base, valid, error) do
-    cond do
-      errors != [] -> [class || base, error_class || error]
-      class -> class
-      true -> [base, valid]
-    end
-  end
-
-  @doc """
-  Renders a label.
-  """
-  attr :for, :string, default: nil
-  slot :inner_block, required: true
-
-  def label(assigns) do
-    ~H"""
-    <label for={@for} class="block text-sm font-semibold leading-6 text-gray-300">
+    >
       {render_slot(@inner_block)}
-    </label>
+    </button>
     """
   end
 
@@ -358,136 +102,6 @@ defmodule SetlistifyWeb.CoreComponents do
       <.icon name="hero-exclamation-circle-mini" class="mt-0.5 h-5 w-5 flex-none" />
       {render_slot(@inner_block)}
     </p>
-    """
-  end
-
-  @doc """
-  Renders a header with title.
-  """
-  attr :class, :string, default: nil
-
-  slot :inner_block, required: true
-  slot :subtitle
-  slot :actions
-
-  def header(assigns) do
-    ~H"""
-    <header class={[@actions != [] && "flex items-center justify-between gap-6", @class]}>
-      <div>
-        <h1 class="text-lg font-semibold leading-8 text-white">
-          {render_slot(@inner_block)}
-        </h1>
-        <p :if={@subtitle != []} class="mt-2 text-sm leading-6 text-gray-400">
-          {render_slot(@subtitle)}
-        </p>
-      </div>
-      <div class="flex-none">{render_slot(@actions)}</div>
-    </header>
-    """
-  end
-
-  @doc ~S"""
-  Renders a table with generic styling.
-
-  ## Examples
-
-      <.table id="users" rows={@users}>
-        <:col :let={user} label="id">{user.id}</:col>
-        <:col :let={user} label="username">{user.username}</:col>
-      </.table>
-  """
-  attr :id, :string, required: true
-  attr :rows, :list, required: true
-  attr :row_id, :any, default: nil, doc: "the function for generating the row id"
-  attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
-
-  attr :row_item, :any,
-    default: &Function.identity/1,
-    doc: "the function for mapping each row before calling the :col and :action slots"
-
-  slot :col, required: true do
-    attr :label, :string
-  end
-
-  slot :action, doc: "the slot for showing user actions in the last table column"
-
-  def table(assigns) do
-    assigns =
-      with %{rows: %Phoenix.LiveView.LiveStream{}} <- assigns do
-        assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
-      end
-
-    ~H"""
-    <div class="overflow-y-auto px-4 sm:overflow-visible sm:px-0">
-      <table class="w-[40rem] mt-11 sm:w-full">
-        <thead class="text-sm text-left leading-6 text-gray-400">
-          <tr>
-            <th :for={col <- @col} class="p-0 pb-4 pr-6 font-normal">{col[:label]}</th>
-            <th :if={@action != []} class="relative p-0 pb-4">
-              <span class="sr-only">{gettext("Actions")}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody
-          id={@id}
-          phx-update={match?(%Phoenix.LiveView.LiveStream{}, @rows) && "stream"}
-          class="relative divide-y divide-gray-800 border-t border-gray-800 text-sm leading-6 text-gray-300"
-        >
-          <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class="group hover:bg-gray-900">
-            <td
-              :for={{col, i} <- Enum.with_index(@col)}
-              phx-click={@row_click && @row_click.(row)}
-              class={["relative p-0", @row_click && "hover:cursor-pointer"]}
-            >
-              <div class="block py-4 pr-6">
-                <span class="absolute -inset-y-px right-0 -left-4 group-hover:bg-gray-900 sm:rounded-l-xl" />
-                <span class={["relative", i == 0 && "font-semibold text-white"]}>
-                  {render_slot(col, @row_item.(row))}
-                </span>
-              </div>
-            </td>
-            <td :if={@action != []} class="relative w-14 p-0">
-              <div class="relative whitespace-nowrap py-4 text-right text-sm font-medium">
-                <span class="absolute -inset-y-px -right-4 left-0 group-hover:bg-gray-900 sm:rounded-r-xl" />
-                <span
-                  :for={action <- @action}
-                  class="relative ml-4 font-semibold leading-6 text-emerald-400 hover:text-emerald-300"
-                >
-                  {render_slot(action, @row_item.(row))}
-                </span>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    """
-  end
-
-  @doc """
-  Renders a data list.
-
-  ## Examples
-
-      <.list>
-        <:item title="Title">{@post.title}</:item>
-        <:item title="Views">{@post.views}</:item>
-      </.list>
-  """
-  slot :item, required: true do
-    attr :title, :string, required: true
-  end
-
-  def list(assigns) do
-    ~H"""
-    <div class="mt-14">
-      <dl class="-my-4 divide-y divide-gray-800">
-        <div :for={item <- @item} class="flex gap-4 py-4 text-sm leading-6 sm:gap-8">
-          <dt class="w-1/4 flex-none text-gray-400">{item.title}</dt>
-          <dd class="text-white">{render_slot(item)}</dd>
-        </div>
-      </dl>
-    </div>
     """
   end
 
@@ -563,13 +177,6 @@ defmodule SetlistifyWeb.CoreComponents do
   end
 
   @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
-  end
-
-  @doc """
   Renders the Setlistify logo (a vinyl record with grooves).
   """
   def logo(assigns) do
@@ -582,37 +189,6 @@ defmodule SetlistifyWeb.CoreComponents do
 
       <%!-- Center hole --%>
       <div class="w-2 h-2 bg-black rounded-full"></div>
-    </div>
-    """
-  end
-
-  @doc """
-  Renders a search input with integrated button.
-  """
-  attr :placeholder, :string, default: "Search..."
-  attr :name, :string, required: true
-  attr :id, :string, required: true
-  attr :value, :string, default: ""
-  attr :rest, :global
-
-  def search_input(assigns) do
-    ~H"""
-    <div class="relative w-full max-w-2xl">
-      <input
-        type="text"
-        id={@id}
-        name={@name}
-        value={@value}
-        class="w-full px-4 sm:px-6 py-3 sm:py-4 pr-14 sm:pr-16 text-sm sm:text-base text-white bg-gray-900 border border-gray-800 rounded-full placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-        placeholder={@placeholder}
-        {@rest}
-      />
-      <button
-        type="submit"
-        class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 bg-emerald-500 rounded-full flex items-center justify-center hover:bg-emerald-400 transition-colors"
-      >
-        <.icon name="hero-magnifying-glass" class="w-4 h-4 sm:w-5 sm:h-5 text-black" />
-      </button>
     </div>
     """
   end
