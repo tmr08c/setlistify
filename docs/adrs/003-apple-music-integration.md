@@ -113,7 +113,7 @@ The developer token is **not** stored in `UserSession` — it is app-global, not
 
 **The Apple Music API provides no stable user identifier.** There is no `/v1/me` profile endpoint equivalent to Spotify's. The Music User Token is an opaque, app-scoped, device-scoped credential. It is not a JWT, cannot be decoded to extract a subject claim, and does not encode a user ID.
 
-**Approach**: The application generates a `UUID.uuid4()` for each Apple Music user on first authentication. This UUID is stored in the session cookie alongside the encrypted user token and storefront, and reused on every subsequent page load via session restoration.
+**Approach**: The application generates a `UUID.uuid4()` for each Apple Music user on first authentication. This UUID is stored in the session cookie alongside the signed user token and storefront, and reused on every subsequent page load via session restoration.
 
 Lifecycle:
 1. **First auth** — LiveView handler generates UUID, stores in session cookie as `:user_id`
