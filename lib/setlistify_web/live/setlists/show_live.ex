@@ -79,119 +79,130 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
     assigns = assign(assigns, :searching?, searching_songs?(assigns))
 
     ~H"""
-    <.section_container class="py-6 sm:py-10">
-      <div class="max-w-4xl mx-auto px-4">
-        <div class="text-center mb-6 sm:mb-8">
-          <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold mb-2">
-            <span class="text-emerald-400">{@artist}</span>
-          </h1>
-          <p id="venue-name" class="text-lg sm:text-xl text-gray-400">
-            {@venue_name}
-          </p>
-          <p id="venue-location" class="text-gray-400">
-            {format_location(@venue_location)} • {@date}
-          </p>
-        </div>
+    <Layouts.app
+      flash={@flash}
+      current_scope={@current_scope}
+      redirect_to={@redirect_to}
+      apple_music_trigger={@apple_music_trigger}
+      apple_music_user_token={@apple_music_user_token}
+      apple_music_storefront={@apple_music_storefront}
+    >
+      <.section_container class="py-6 sm:py-10">
+        <div class="max-w-4xl mx-auto px-4">
+          <div class="text-center mb-6 sm:mb-8">
+            <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold mb-2">
+              <span class="text-emerald-400">{@artist}</span>
+            </h1>
+            <p id="venue-name" class="text-lg sm:text-xl text-gray-400">
+              {@venue_name}
+            </p>
+            <p id="venue-location" class="text-gray-400">
+              {format_location(@venue_location)} • {@date}
+            </p>
+          </div>
 
-        <div
-          id="setlist-sets"
-          class="bg-black/50 border border-gray-800 rounded-xl p-4 sm:p-6 md:p-8 mb-6 sm:mb-8"
-        >
-          <div class="space-y-8">
-            <%= for {set, set_index} <- Enum.with_index(@sets) do %>
-              <article id={"set-#{set_index}"}>
-                <h2 class="text-xl font-semibold mb-4 text-emerald-400">
-                  {set_name(set)}
-                </h2>
+          <div
+            id="setlist-sets"
+            class="bg-black/50 border border-gray-800 rounded-xl p-4 sm:p-6 md:p-8 mb-6 sm:mb-8"
+          >
+            <div class="space-y-8">
+              <%= for {set, set_index} <- Enum.with_index(@sets) do %>
+                <article id={"set-#{set_index}"}>
+                  <h2 class="text-xl font-semibold mb-4 text-emerald-400">
+                    {set_name(set)}
+                  </h2>
 
-                <ol class="list-decimal list-inside space-y-2 ml-6">
-                  <%= for {song, song_index} <- Enum.with_index(set.songs) do %>
-                    <% song_result = Map.get(@song_results, {set_index, song_index}) %>
-                    <li>
-                      <span class="inline-flex items-center gap-2">
-                        <%= if Scope.authenticated?(@current_scope) do %>
-                          <%= case song_result do %>
-                            <% nil -> %>
-                              <.icon
-                                name="hero-arrow-path-mini"
-                                id={"loading-spinner-#{set_index}-#{song_index}"}
-                                class="h-4 w-4 text-gray-400 animate-spin opacity-0"
-                                aria-label="searching for song"
-                                phx-hook="DelayedShow"
-                                phx-update="ignore"
-                                data-delay="250"
-                              />
-                            <% {:ok, nil} -> %>
-                              <.icon
-                                name="hero-x-mark-mini"
-                                class="h-4 w-4 text-red-500"
-                                aria-label="no matching song found"
-                              />
-                            <% {:ok, _track_info} -> %>
-                              <.icon
-                                name="hero-check-mini"
-                                class="h-4 w-4 text-emerald-500"
-                                aria-label="found matching song"
-                              />
-                            <% {:error, _reason} -> %>
-                              <.icon
-                                name="hero-exclamation-triangle-mini"
-                                class="h-4 w-4 text-amber-500"
-                                aria-label="search failed"
-                              />
+                  <ol class="list-decimal list-inside space-y-2 ml-6">
+                    <%= for {song, song_index} <- Enum.with_index(set.songs) do %>
+                      <% song_result = Map.get(@song_results, {set_index, song_index}) %>
+                      <li>
+                        <span class="inline-flex items-center gap-2">
+                          <%= if Scope.authenticated?(@current_scope) do %>
+                            <%= case song_result do %>
+                              <% nil -> %>
+                                <.icon
+                                  name="hero-arrow-path-mini"
+                                  id={"loading-spinner-#{set_index}-#{song_index}"}
+                                  class="h-4 w-4 text-gray-400 animate-spin opacity-0"
+                                  aria-label="searching for song"
+                                  phx-hook="DelayedShow"
+                                  phx-update="ignore"
+                                  data-delay="250"
+                                />
+                              <% {:ok, nil} -> %>
+                                <.icon
+                                  name="hero-x-mark-mini"
+                                  class="h-4 w-4 text-red-500"
+                                  aria-label="no matching song found"
+                                />
+                              <% {:ok, _track_info} -> %>
+                                <.icon
+                                  name="hero-check-mini"
+                                  class="h-4 w-4 text-emerald-500"
+                                  aria-label="found matching song"
+                                />
+                              <% {:error, _reason} -> %>
+                                <.icon
+                                  name="hero-exclamation-triangle-mini"
+                                  class="h-4 w-4 text-amber-500"
+                                  aria-label="search failed"
+                                />
+                            <% end %>
                           <% end %>
-                        <% end %>
-                        <span class={["inline", song_result == {:ok, nil} && "text-gray-500"]}>
-                          {song.title}
+                          <span class={["inline", song_result == {:ok, nil} && "text-gray-500"]}>
+                            {song.title}
+                          </span>
                         </span>
-                      </span>
-                    </li>
-                  <% end %>
-                </ol>
-              </article>
-            <% end %>
+                      </li>
+                    <% end %>
+                  </ol>
+                </article>
+              <% end %>
+            </div>
           </div>
-        </div>
 
-        <div class="bg-gray-900 rounded-xl p-4 sm:p-6 border border-gray-800">
-          <div class="text-center">
-            <%= if Scope.authenticated?(@current_scope) do %>
-              <div class="space-y-4">
-                <p id="create-playlist-status" class="text-gray-400 mb-4">
-                  <%= if @searching? do %>
-                    You can create your playlist once the search finishes.
-                  <% else %>
-                    Ready to create your playlist? We'll add all available tracks to your music library.
-                  <% end %>
+          <div class="bg-gray-900 rounded-xl p-4 sm:p-6 border border-gray-800">
+            <div class="text-center">
+              <%= if Scope.authenticated?(@current_scope) do %>
+                <div class="space-y-4">
+                  <p id="create-playlist-status" class="text-gray-400 mb-4">
+                    <%= if @searching? do %>
+                      You can create your playlist once the search finishes.
+                    <% else %>
+                      Ready to create your playlist? We'll add all available tracks to your music library.
+                    <% end %>
+                  </p>
+                  <.button
+                    id="create-playlist"
+                    type="button"
+                    phx-click="create_playlist"
+                    class="w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
+                    disabled={@searching?}
+                  >
+                    <%= if @searching? do %>
+                      <.icon name="hero-arrow-path" class="mr-2 animate-spin" />
+                      Searching for songs...
+                    <% else %>
+                      <span class="phx-click-loading:hidden">
+                        <.icon name="hero-musical-note" class="mr-2" /> Create Playlist
+                      </span>
+                      <span class="hidden phx-click-loading:inline">
+                        <.icon name="hero-arrow-path" class="mr-2 animate-spin" />
+                        Creating playlist...
+                      </span>
+                    <% end %>
+                  </.button>
+                </div>
+              <% else %>
+                <p class="text-gray-400">
+                  Sign in to create a playlist from this setlist
                 </p>
-                <.button
-                  id="create-playlist"
-                  type="button"
-                  phx-click="create_playlist"
-                  class="w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-500"
-                  disabled={@searching?}
-                >
-                  <%= if @searching? do %>
-                    <.icon name="hero-arrow-path" class="mr-2 animate-spin" /> Searching for songs...
-                  <% else %>
-                    <span class="phx-click-loading:hidden">
-                      <.icon name="hero-musical-note" class="mr-2" /> Create Playlist
-                    </span>
-                    <span class="hidden phx-click-loading:inline">
-                      <.icon name="hero-arrow-path" class="mr-2 animate-spin" /> Creating playlist...
-                    </span>
-                  <% end %>
-                </.button>
-              </div>
-            <% else %>
-              <p class="text-gray-400">
-                Sign in to create a playlist from this setlist
-              </p>
-            <% end %>
+              <% end %>
+            </div>
           </div>
         </div>
-      </div>
-    </.section_container>
+      </.section_container>
+    </Layouts.app>
     """
   end
 

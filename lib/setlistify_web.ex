@@ -40,8 +40,7 @@ defmodule SetlistifyWeb do
   def controller do
     quote do
       use Phoenix.Controller,
-        formats: [:html, :json],
-        layouts: [html: SetlistifyWeb.Layouts]
+        formats: [:html, :json]
 
       use Gettext, backend: SetlistifyWeb.Gettext
 
@@ -53,8 +52,7 @@ defmodule SetlistifyWeb do
 
   def live_view do
     quote do
-      use Phoenix.LiveView,
-        layout: {SetlistifyWeb.Layouts, :app}
+      use Phoenix.LiveView
 
       unquote(html_helpers())
 
@@ -97,6 +95,7 @@ defmodule SetlistifyWeb do
 
       # Shortcut for generating JS commands
       alias Phoenix.LiveView.JS
+      alias SetlistifyWeb.Layouts
 
       # Routes generation with the ~p sigil
       unquote(verified_routes())

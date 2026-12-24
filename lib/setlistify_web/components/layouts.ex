@@ -4,9 +4,8 @@ defmodule SetlistifyWeb.Layouts do
 
   See the `layouts` directory for all templates available.
   The "root" layout is a skeleton rendered as part of the
-  application router. The "app" layout is set as the default
-  layout on both `use SetlistifyWeb, :controller` and
-  `use SetlistifyWeb, :live_view`.
+  application router. The "app" layout is an explicit function
+  component called directly from LiveView templates.
   """
   use SetlistifyWeb, :html
 
@@ -14,6 +13,17 @@ defmodule SetlistifyWeb.Layouts do
   alias Setlistify.Spotify.UserSession
 
   embed_templates "layouts/*"
+
+  attr :flash, :map, required: true
+  attr :current_scope, Scope, required: true
+  attr :redirect_to, :string, required: true
+  attr :apple_music_trigger, :boolean, required: true
+  attr :apple_music_user_token, :string, required: true
+  attr :apple_music_storefront, :string, required: true
+
+  slot :inner_block, required: true
+
+  def app(assigns)
 
   defp user_display_name(%UserSession{username: username}), do: username
   defp user_display_name(%Setlistify.AppleMusic.UserSession{}), do: "Apple Music"
