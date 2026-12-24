@@ -276,7 +276,19 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
     end
   end
 
-  describe "create_playlist/3" do
+  describe "create_playlist/4" do
+    test "reads a reply that Apple compressed without being asked" do
+      Req.Test.stub(MyAppleMusicStub, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("content-type", "application/json")
+        |> Plug.Conn.put_resp_header("content-encoding", "gzip")
+        |> Plug.Conn.send_resp(201, :zlib.gzip(@create_playlist_response))
+      end)
+
+      assert {:ok, %{id: _, external_url: _}} =
+               ExternalClient.create_playlist(@user_session, "My Playlist", "A description", ["1441164430", "1440857781"])
+    end
+
     test "creates a playlist and returns id and external_url" do
       Req.Test.stub(MyAppleMusicStub, fn
         %{request_path: "/v1/me/library/playlists", method: "POST"} = conn ->
@@ -286,6 +298,14 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                    "attributes" => %{
                      "name" => "My Playlist",
                      "description" => "A description"
+                   },
+                   "relationships" => %{
+                     "tracks" => %{
+                       "data" => [
+                         %{"id" => "1441164430", "type" => "songs"},
+                         %{"id" => "1440857781", "type" => "songs"}
+                       ]
+                     }
                    }
                  }
 
@@ -295,10 +315,20 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
       end)
 
       assert {:ok, %{id: id, external_url: external_url}} =
-               ExternalClient.create_playlist(@user_session, "My Playlist", "A description")
+               ExternalClient.create_playlist(@user_session, "My Playlist", "A description", ["1441164430", "1440857781"])
 
       assert is_binary(id)
       assert external_url == "https://music.apple.com/library/playlist/#{id}"
+    end
+
+    @tag :capture_log
+    test "says the playlist may exist when Apple's reply is unreadable or lost" do
+      for reply <- [&Plug.Conn.send_resp(&1, 201, <<31, 139>>), &Req.Test.transport_error(&1, :timeout)] do
+        Req.Test.stub(MyAppleMusicStub, reply)
+
+        assert {:error, :playlist_unconfirmed} =
+                 ExternalClient.create_playlist(@user_session, "My Playlist", "A description", ["1441164430"])
+      end
     end
 
     test "returns error on unexpected status" do
@@ -309,7 +339,10 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
 
       ExUnit.CaptureLog.capture_log(fn ->
         assert {:error, :playlist_creation_failed} =
-                 ExternalClient.create_playlist(@user_session, "My Playlist", "A description")
+                 ExternalClient.create_playlist(@user_session, "My Playlist", "A description", [
+                   "1441164430",
+                   "1440857781"
+                 ])
       end)
     end
 
@@ -327,7 +360,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
       end)
 
       assert {:ok, %{id: id}} =
-               ExternalClient.create_playlist(@user_session, "My Playlist", "A description")
+               ExternalClient.create_playlist(@user_session, "My Playlist", "A description", ["1441164430", "1440857781"])
 
       assert is_binary(id)
     end
@@ -343,84 +376,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
       end)
 
       assert {:error, :unauthorized} =
-               ExternalClient.create_playlist(@user_session, "My Playlist", "A description")
-    end
-  end
-
-  describe "add_tracks_to_playlist/3" do
-    test "returns :no_tracks immediately for empty list" do
-      assert {:ok, :no_tracks} =
-               ExternalClient.add_tracks_to_playlist(@user_session, "p.abc123", [])
-    end
-
-    test "adds tracks to the correct playlist and returns :tracks_added on 204" do
-      Req.Test.stub(MyAppleMusicStub, fn
-        %{request_path: "/v1/me/library/playlists/p.abc123/tracks", method: "POST"} = conn ->
-          {:ok, body, _} = Plug.Conn.read_body(conn)
-          data = JSON.decode!(body)["data"]
-          assert length(data) == 2
-          assert Enum.all?(data, &(&1["type"] == "songs"))
-          Plug.Conn.send_resp(conn, 204, "")
-      end)
-
-      assert {:ok, :tracks_added} =
-               ExternalClient.add_tracks_to_playlist(
-                 @user_session,
-                 "p.abc123",
-                 ["1441164430", "1440857781"]
-               )
-    end
-
-    test "returns error on unexpected status" do
-      Req.Test.stub(MyAppleMusicStub, fn
-        %{request_path: "/v1/me/library/playlists/p.abc123/tracks", method: "POST"} = conn ->
-          Plug.Conn.send_resp(conn, 500, "Internal Server Error")
-      end)
-
-      ExUnit.CaptureLog.capture_log(fn ->
-        assert {:error, :tracks_addition_failed} =
-                 ExternalClient.add_tracks_to_playlist(
-                   @user_session,
-                   "p.abc123",
-                   ["1441164430"]
-                 )
-      end)
-    end
-
-    @tag :capture_log
-    test "retries with refreshed developer token on 401 and succeeds" do
-      Req.Test.expect(MyAppleMusicStub, fn conn ->
-        Plug.Conn.send_resp(conn, 401, "Unauthorized")
-      end)
-
-      Req.Test.expect(MyAppleMusicStub, fn conn ->
-        Plug.Conn.send_resp(conn, 204, "")
-      end)
-
-      assert {:ok, :tracks_added} =
-               ExternalClient.add_tracks_to_playlist(
-                 @user_session,
-                 "p.abc123",
-                 ["1441164430"]
-               )
-    end
-
-    @tag :capture_log
-    test "returns error when still unauthorized after retry" do
-      Req.Test.expect(MyAppleMusicStub, fn conn ->
-        Plug.Conn.send_resp(conn, 401, "Unauthorized")
-      end)
-
-      Req.Test.expect(MyAppleMusicStub, fn conn ->
-        Plug.Conn.send_resp(conn, 401, "Unauthorized")
-      end)
-
-      assert {:error, :unauthorized} =
-               ExternalClient.add_tracks_to_playlist(
-                 @user_session,
-                 "p.abc123",
-                 ["1441164430"]
-               )
+               ExternalClient.create_playlist(@user_session, "My Playlist", "A description", ["1441164430", "1440857781"])
     end
   end
 end

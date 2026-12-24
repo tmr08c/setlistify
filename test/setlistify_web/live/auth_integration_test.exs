@@ -50,7 +50,7 @@ defmodule SetlistifyWeb.Live.AuthIntegrationTest do
       {:ok, _view, html} = live(conn, ~p"/")
 
       # Verify the user is shown as logged out
-      assert html =~ "Sign in"
+      assert html =~ ~s(id="apple-music-auth-form")
       refute html =~ "Sign Out"
       refute html =~ "Signed in as"
     end
@@ -68,7 +68,7 @@ defmodule SetlistifyWeb.Live.AuthIntegrationTest do
       {:ok, _view, html} = live(conn, ~p"/")
 
       # Should show as logged out since SessionManager lookup fails
-      assert html =~ "Sign in"
+      assert html =~ ~s(id="apple-music-auth-form")
       refute html =~ "Sign Out"
     end
 
@@ -103,7 +103,7 @@ defmodule SetlistifyWeb.Live.AuthIntegrationTest do
 
       {:ok, _view, html} = live(conn, ~p"/")
 
-      assert html =~ "Sign in"
+      assert html =~ ~s(id="apple-music-auth-form")
       refute html =~ "Sign Out"
     end
   end

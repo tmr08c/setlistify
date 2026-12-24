@@ -27,48 +27,23 @@ defmodule Setlistify.Spotify.APITest do
     {:ok, user_session: user_session}
   end
 
-  describe "create_playlist/3" do
+  describe "create_playlist/4" do
     test "delegates to the impl and returns the result", %{user_session: user_session} do
-      expect(MockClient, :create_playlist, 1, fn _session, _name, _description ->
+      expect(MockClient, :create_playlist, 1, fn _session, _name, _description, ["track-1"] ->
         {:ok, %{id: "playlist-1", external_url: "https://open.spotify.com/playlist/1"}}
       end)
 
       assert {:ok, %{id: "playlist-1", external_url: "https://open.spotify.com/playlist/1"}} =
-               API.create_playlist(user_session, "My Setlist", "Songs from a concert")
+               API.create_playlist(user_session, "My Setlist", "Songs from a concert", ["track-1"])
     end
 
     test "returns the error when impl returns an error", %{user_session: user_session} do
-      expect(MockClient, :create_playlist, 1, fn _session, _name, _description ->
+      expect(MockClient, :create_playlist, 1, fn _session, _name, _description, ["track-1"] ->
         {:error, :unauthorized}
       end)
 
       assert {:error, :unauthorized} =
-               API.create_playlist(user_session, "My Setlist", "Songs from a concert")
-    end
-  end
-
-  describe "add_tracks_to_playlist/3" do
-    test "delegates to the impl and returns the result", %{user_session: user_session} do
-      expect(MockClient, :add_tracks_to_playlist, 1, fn _session, _playlist_id, _tracks ->
-        {:ok, :tracks_added}
-      end)
-
-      assert {:ok, :tracks_added} =
-               API.add_tracks_to_playlist(user_session, "playlist-1", [
-                 "spotify:track:abc",
-                 "spotify:track:def"
-               ])
-    end
-
-    test "returns the error when impl returns an error", %{user_session: user_session} do
-      expect(MockClient, :add_tracks_to_playlist, 1, fn _session, _playlist_id, _tracks ->
-        {:error, :rate_limited}
-      end)
-
-      assert {:error, :rate_limited} =
-               API.add_tracks_to_playlist(user_session, "playlist-1", [
-                 "spotify:track:abc"
-               ])
+               API.create_playlist(user_session, "My Setlist", "Songs from a concert", ["track-1"])
     end
   end
 
