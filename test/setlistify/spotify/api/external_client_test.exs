@@ -208,63 +208,68 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
     end
   end
 
-  describe "create_playlist/3" do
-    test "creates a new playlist", %{user_session: user_session} do
-      # We now use the user_id from the UserSession directly
-      Req.Test.stub(MySpotifyStub, fn
-        %{request_path: "/v1/users/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^#{@user_profile_user_id}/playlists"
+  describe "create_playlist/4" do
+    test "creates a private playlist, then adds the songs", %{user_session: user_session} do
+      Req.Test.expect(MySpotifyStub, fn %{method: "POST", request_path: "/v1/me/playlists"} = conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
 
-          # Assert the request payload is correct
-          {:ok, body, _} = Plug.Conn.read_body(conn)
+        assert JSON.decode!(body) == %{
+                 "name" => "Test Playlist",
+                 "description" => "Test Description",
+                 "public" => false
+               }
 
-          assert JSON.decode!(body) == %{
-                   "name" => "Test Playlist",
-                   "description" => "Test Description",
-                   "public" => false
-                 }
-
-          conn
-          |> Plug.Conn.put_resp_header("content-type", "application/json")
-          |> Plug.Conn.send_resp(201, JSON.encode!(JSON.decode!(@create_playlist_response)))
+        json_response(conn, 201, @create_playlist_response)
       end)
 
-      assert {:ok, playlist_response} =
-               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description")
+      %{"id" => id} = JSON.decode!(@create_playlist_response)
+      path = "/v1/playlists/#{id}/items"
 
-      assert playlist_response.id
-      assert playlist_response.external_url =~ "open.spotify"
+      Req.Test.expect(MySpotifyStub, fn %{method: "POST", request_path: ^path} = conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        assert JSON.decode!(body) == %{"uris" => ["spotify:track:1", "spotify:track:2"]}
+        json_response(conn, 201, @add_tracks_response)
+      end)
+
+      assert {:ok, %{id: ^id, external_url: "https://open.spotify.com/" <> _}} =
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", [
+                 "spotify:track:1",
+                 "spotify:track:2"
+               ])
+    end
+
+    @tag :capture_log
+    test "says the playlist is empty when adding songs fails", %{user_session: user_session} do
+      for failure <- [&json_response(&1, 403, "{}"), &Req.Test.transport_error(&1, :timeout)] do
+        Req.Test.expect(MySpotifyStub, &json_response(&1, 201, @create_playlist_response))
+        Req.Test.expect(MySpotifyStub, failure)
+
+        assert {:error, :tracks_addition_failed} =
+                 ExternalClient.create_playlist(user_session, "Name", "Description", ["spotify:track:1"])
+      end
+    end
+
+    @tag :capture_log
+    test "says the playlist may exist when Spotify's reply is unreadable or lost", %{user_session: user_session} do
+      for reply <- [&json_response(&1, 201, "{}"), &Req.Test.transport_error(&1, :timeout)] do
+        Req.Test.expect(MySpotifyStub, reply)
+
+        assert {:error, :playlist_unconfirmed} =
+                 ExternalClient.create_playlist(user_session, "Name", "Description", ["spotify:track:1"])
+      end
+    end
+
+    @tag :capture_log
+    test "adds no songs when Spotify refuses to create the playlist", %{user_session: user_session} do
+      Req.Test.expect(MySpotifyStub, &json_response(&1, 403, "{}"))
+
+      assert {:error, :playlist_creation_failed} =
+               ExternalClient.create_playlist(user_session, "Name", "Description", ["spotify:track:1"])
     end
   end
 
-  describe "add_tracks_to_playlist/3" do
-    test "adds tracks to a playlist", %{user_session: user_session} do
-      track_uris = ["spotify:track:123", "spotify:track:456"]
-
-      Req.Test.stub(MySpotifyStub, fn
-        %{request_path: "/v1/playlists/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^playlist123/tracks"
-
-          # Assert the request payload contains the track URIs
-          {:ok, body, _} = Plug.Conn.read_body(conn)
-
-          assert JSON.decode!(body) == %{
-                   "uris" => track_uris
-                 }
-
-          conn
-          |> Plug.Conn.put_resp_header("content-type", "application/json")
-          |> Plug.Conn.send_resp(201, JSON.encode!(JSON.decode!(@add_tracks_response)))
-      end)
-
-      assert {:ok, :tracks_added} =
-               ExternalClient.add_tracks_to_playlist(user_session, "playlist123", track_uris)
-    end
-
-    test "handles empty track list gracefully", %{user_session: user_session} do
-      assert {:ok, :no_tracks} =
-               ExternalClient.add_tracks_to_playlist(user_session, "playlist123", [])
-    end
+  defp json_response(conn, status, body) do
+    conn |> Plug.Conn.put_resp_header("content-type", "application/json") |> Plug.Conn.send_resp(status, body)
   end
 
   describe "get_embed/1" do
@@ -673,7 +678,7 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
     end
   end
 
-  describe "create_playlist/3 with expired token" do
+  describe "create_playlist/4 with expired token" do
     test "should handle 401 responses by refreshing token and retrying", %{
       user_session: user_session
     } do
@@ -712,8 +717,7 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
       Req.Test.expect(
         MySpotifyStub,
         1,
-        fn %{request_path: "/v1/users/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^#{@user_profile_user_id}/playlists"
+        fn %{request_path: "/v1/me/playlists", method: "POST"} = conn ->
           # Simulate expired token response from Spotify
           conn
           |> Plug.Conn.put_resp_header("content-type", "application/json")
@@ -734,21 +738,22 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
       Req.Test.expect(
         MySpotifyStub,
         1,
-        fn %{request_path: "/v1/users/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^#{@user_profile_user_id}/playlists"
-
+        fn %{request_path: "/v1/me/playlists", method: "POST"} = conn ->
           conn
           |> Plug.Conn.put_resp_header("content-type", "application/json")
           |> Plug.Conn.send_resp(201, JSON.encode!(JSON.decode!(@create_playlist_response)))
         end
       )
 
+      Req.Test.expect(MySpotifyStub, &json_response(&1, 201, @add_tracks_response))
+
       # Run the create playlist - this should handle the 401 by refreshing the token and retrying
       assert {:ok, result} =
                ExternalClient.create_playlist(
                  user_session,
                  "Test Playlist",
-                 "Test Description"
+                 "Test Description",
+                 ["spotify:track:1"]
                )
 
       assert result.id
@@ -788,8 +793,7 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
       Req.Test.expect(
         MySpotifyStub,
         1,
-        fn %{request_path: "/v1/users/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^#{@user_profile_user_id}/playlists"
+        fn %{request_path: "/v1/me/playlists", method: "POST"} = conn ->
           # Simulate expired token response from Spotify
           conn
           |> Plug.Conn.put_resp_header("content-type", "application/json")
@@ -811,151 +815,8 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
                ExternalClient.create_playlist(
                  user_session,
                  "Test Playlist",
-                 "Test Description"
-               )
-    end
-  end
-
-  describe "add_tracks_to_playlist/3 with expired token" do
-    test "should handle 401 responses by refreshing token and retrying", %{
-      user_session: user_session
-    } do
-      # Stop any existing manager first
-      SessionSupervisor.stop_user_token(@user_profile_user_id)
-
-      # Create a UserSession instance for the test
-      test_session = %UserSession{
-        access_token: "expired_access_token",
-        refresh_token: "refresh_token",
-        expires_at: System.system_time(:second) + 10_000,
-        user_id: @user_profile_user_id,
-        username: "Test User"
-      }
-
-      {:ok, pid} =
-        SessionSupervisor.start_user_token(
-          @user_profile_user_id,
-          test_session
-        )
-
-      expect(MockClient, :refresh_token, fn _refresh_token ->
-        {:ok,
-         %{
-           access_token: "new_access_token",
-           refresh_token: "refresh_token",
-           expires_in: 10_000
-         }}
-      end)
-
-      # Refreshing happens in the SessionManager process, so we need to explicity
-      # tell it to use the mock we have above
-      allow(MockClient, self(), pid)
-
-      track_uris = ["spotify:track:123", "spotify:track:456"]
-
-      # First request returns 401 for expired token
-      Req.Test.expect(
-        MySpotifyStub,
-        1,
-        fn %{request_path: "/v1/playlists/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^playlist123/tracks"
-          # Simulate expired token response from Spotify
-          conn
-          |> Plug.Conn.put_resp_header("content-type", "application/json")
-          |> Plug.Conn.put_resp_header(
-            "www-authenticate",
-            ~s(Bearer realm="spotify", error="invalid_token", error_description="The access token expired")
-          )
-          |> Plug.Conn.send_resp(
-            401,
-            JSON.encode!(%{
-              "error" => %{"message" => "The access token expired", "status" => 401}
-            })
-          )
-        end
-      )
-
-      # Second request (after token refresh) returns success
-      Req.Test.expect(
-        MySpotifyStub,
-        1,
-        fn %{request_path: "/v1/playlists/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^playlist123/tracks"
-
-          conn
-          |> Plug.Conn.put_resp_header("content-type", "application/json")
-          |> Plug.Conn.send_resp(201, JSON.encode!(JSON.decode!(@add_tracks_response)))
-        end
-      )
-
-      # Run the add tracks - this should handle the 401 by refreshing the token and retrying
-      assert {:ok, :tracks_added} =
-               ExternalClient.add_tracks_to_playlist(
-                 user_session,
-                 "playlist123",
-                 track_uris
-               )
-    end
-
-    @tag :capture_log
-    test "returns error when token refresh fails", %{user_session: user_session} do
-      # Stop any existing manager first
-      SessionSupervisor.stop_user_token(@user_profile_user_id)
-
-      # Create a UserSession instance for the test
-      test_session = %UserSession{
-        access_token: "expired_access_token",
-        refresh_token: "bad_refresh_token",
-        expires_at: System.system_time(:second) + 10_000,
-        user_id: @user_profile_user_id,
-        username: "Test User"
-      }
-
-      {:ok, pid} =
-        SessionSupervisor.start_user_token(
-          @user_profile_user_id,
-          test_session
-        )
-
-      # Mock failed token refresh
-      expect(MockClient, :refresh_token, fn _refresh_token ->
-        {:error, :invalid_token}
-      end)
-
-      # Refreshing happens in the SessionManager process, so we need to explicity
-      # tell it to use the mock we have above
-      allow(MockClient, self(), pid)
-
-      track_uris = ["spotify:track:123", "spotify:track:456"]
-
-      # First request returns 401 for expired token
-      Req.Test.expect(
-        MySpotifyStub,
-        1,
-        fn %{request_path: "/v1/playlists/" <> rest, method: "POST"} = conn ->
-          assert rest =~ ~r"^playlist123/tracks"
-          # Simulate expired token response from Spotify
-          conn
-          |> Plug.Conn.put_resp_header("content-type", "application/json")
-          |> Plug.Conn.put_resp_header(
-            "www-authenticate",
-            ~s(Bearer realm="spotify", error="invalid_token", error_description="The access token expired")
-          )
-          |> Plug.Conn.send_resp(
-            401,
-            JSON.encode!(%{
-              "error" => %{"message" => "The access token expired", "status" => 401}
-            })
-          )
-        end
-      )
-
-      # Test should return error when refresh fails
-      assert {:error, :token_refresh_failed} =
-               ExternalClient.add_tracks_to_playlist(
-                 user_session,
-                 "playlist123",
-                 track_uris
+                 "Test Description",
+                 ["spotify:track:1"]
                )
     end
   end

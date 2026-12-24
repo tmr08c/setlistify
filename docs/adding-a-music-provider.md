@@ -201,8 +201,8 @@ mock without touching production code.
 
 **Required callbacks** (from `Setlistify.MusicService.API`):
 - `search_for_track/3` — must go through Cachex using the OTel context propagation pattern
-- `create_playlist/3` — delegates directly to `impl()`
-- `add_tracks_to_playlist/3` — delegates directly to `impl()`
+- `create_playlist/4` — delegates directly to `impl()`. Creates the playlist with its songs, in one
+  request if the provider allows it
 
 **Provider-specific callbacks** to add alongside the required ones:
 - OAuth: `exchange_code/2`, `refresh_token/1`, `refresh_to_user_session/1`
