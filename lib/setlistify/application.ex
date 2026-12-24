@@ -5,11 +5,14 @@ defmodule Setlistify.Application do
 
   use Application
 
+  alias Setlistify.PromEx.RemoteWrite
+
   require Cachex.Spec
 
   @impl true
   def start(_type, _args) do
     Setlistify.Observability.setup()
+    Setlistify.LogRedactor.install()
 
     children =
       [
@@ -25,26 +28,15 @@ defmodule Setlistify.Application do
         SetlistifyWeb.Endpoint,
         # Start the Registry for user session processes
         {Registry, keys: :unique, name: Setlistify.UserSessionRegistry},
+        {Task.Supervisor, name: Setlistify.TokenRefreshSupervisor},
         # Start the DynamicSupervisor for user session processes
         {DynamicSupervisor, name: Setlistify.UserSessionSupervisor},
         # Start Caches
-        Supervisor.child_spec(
-          {Cachex, name: :setlist_fm_search_cache, expiration: Cachex.Spec.expiration(default: to_timeout(minute: 5))},
-          id: :setlist_fm_search_cache
-        ),
-        Supervisor.child_spec(
-          {Cachex, name: :setlist_fm_setlist_cache, expiration: Cachex.Spec.expiration(default: to_timeout(minute: 5))},
-          id: :setlist_fm_setlist_cache
-        ),
-        Supervisor.child_spec(
-          {Cachex, name: :spotify_track_cache, expiration: Cachex.Spec.expiration(default: to_timeout(minute: 5))},
-          id: :spotify_track_cache
-        ),
-        Supervisor.child_spec(
-          {Cachex, name: :apple_music_track_cache, expiration: Cachex.Spec.expiration(default: to_timeout(minute: 5))},
-          id: :apple_music_track_cache
-        )
-      ] ++ apple_music_children()
+        cache(:setlist_fm_search_cache),
+        cache(:setlist_fm_setlist_cache),
+        cache(:spotify_track_cache),
+        cache(:apple_music_track_cache)
+      ] ++ apple_music_children() ++ remote_write_children()
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
@@ -69,9 +61,26 @@ defmodule Setlistify.Application do
     :ok
   end
 
+  defp cache(name) do
+    Supervisor.child_spec(
+      {Cachex,
+       name: name,
+       expiration: Cachex.Spec.expiration(default: to_timeout(minute: 5)),
+       hooks: [Cachex.Spec.hook(module: Cachex.Limit.Scheduled, args: {500, [], []})]},
+      id: name
+    )
+  end
+
   defp maybe_add_loki_backend do
     if Application.get_env(:logger, Setlistify.LokiLogger) do
       LoggerBackends.add(Setlistify.LokiLogger)
+    end
+  end
+
+  defp remote_write_children do
+    case Application.fetch_env(:setlistify, RemoteWrite) do
+      {:ok, opts} -> [{RemoteWrite, opts}]
+      :error -> []
     end
   end
 

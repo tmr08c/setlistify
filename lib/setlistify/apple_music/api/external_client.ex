@@ -161,20 +161,22 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
 
   defp normalize_artist(name), do: name |> String.downcase() |> String.trim()
 
-  def create_playlist(user_session, name, description) do
+  def create_playlist(user_session, name, description, track_ids) do
     OpenTelemetry.Tracer.with_span "Setlistify.AppleMusic.API.ExternalClient.create_playlist" do
       Logger.info("Creating playlist", %{name: name, user_id: user_session.user_id})
 
       request_fn = fn req ->
         Req.post(req,
           url: "/v1/me/library/playlists",
-          json: %{attributes: %{name: name, description: description}}
+          json: %{
+            attributes: %{name: name, description: description},
+            relationships: %{tracks: %{data: Enum.map(track_ids, &%{id: &1, type: "songs"})}}
+          }
         )
       end
 
       case with_developer_token_refresh(user_session, request_fn, "playlist creation") do
-        {:ok, %{status: 201} = resp} ->
-          playlist_id = resp.body |> Map.get("data", []) |> List.first() |> Map.fetch!("id")
+        {:ok, %{status: 201, body: %{"data" => [%{"id" => playlist_id} | _]}}} ->
           external_url = "https://music.apple.com/library/playlist/#{playlist_id}"
 
           OpenTelemetry.Tracer.set_attributes([
@@ -191,9 +193,19 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
 
           {:ok, %{id: playlist_id, external_url: external_url}}
 
-        {:error, reason} = error ->
+        {:ok, %{status: 201}} ->
+          Logger.error("Unreadable response creating playlist")
+          OpenTelemetry.Tracer.set_status(:error, "Unreadable response")
+          {:error, :playlist_unconfirmed}
+
+        {:error, reason} when is_atom(reason) ->
           OpenTelemetry.Tracer.set_status(:error, inspect(reason))
-          error
+          {:error, reason}
+
+        {:error, exception} ->
+          Logger.error("Request failed creating playlist: #{inspect(exception)}")
+          OpenTelemetry.Tracer.set_status(:error, inspect(exception))
+          {:error, :playlist_unconfirmed}
 
         {:ok, response} ->
           Logger.error("Unexpected response creating playlist: #{inspect(response)}")
@@ -204,47 +216,6 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
           )
 
           {:error, :playlist_creation_failed}
-      end
-    end
-  end
-
-  def add_tracks_to_playlist(_, _, []), do: {:ok, :no_tracks}
-
-  def add_tracks_to_playlist(user_session, playlist_id, tracks) do
-    OpenTelemetry.Tracer.with_span "Setlistify.AppleMusic.API.ExternalClient.add_tracks_to_playlist" do
-      Logger.info("Adding tracks to playlist", %{
-        playlist_id: playlist_id,
-        track_count: length(tracks),
-        user_id: user_session.user_id
-      })
-
-      track_data = Enum.map(tracks, &%{id: &1, type: "songs"})
-
-      request_fn = fn req ->
-        Req.post(req,
-          url: "/v1/me/library/playlists/#{playlist_id}/tracks",
-          json: %{data: track_data}
-        )
-      end
-
-      case with_developer_token_refresh(user_session, request_fn, "adding tracks to playlist") do
-        {:ok, %{status: 204}} ->
-          Logger.info("Tracks added successfully", %{
-            playlist_id: playlist_id,
-            track_count: length(tracks)
-          })
-
-          OpenTelemetry.Tracer.set_status(:ok, "")
-          {:ok, :tracks_added}
-
-        {:error, reason} = error ->
-          OpenTelemetry.Tracer.set_status(:error, inspect(reason))
-          error
-
-        {:ok, response} ->
-          Logger.error("Failed to add tracks to playlist: #{inspect(response)}")
-          OpenTelemetry.Tracer.set_status(:error, "Failed: status #{response.status}")
-          {:error, :tracks_addition_failed}
       end
     end
   end

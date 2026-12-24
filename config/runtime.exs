@@ -44,7 +44,8 @@ if config_env() == :prod do
       # See the documentation on https://hexdocs.pm/plug_cowboy/Plug.Cowboy.html
       # for details about using IPv6 vs IPv4 and loopback vs public addresses.
       ip: {0, 0, 0, 0, 0, 0, 0, 0},
-      port: port
+      port: port,
+      transport_options: [num_acceptors: 10]
     ],
     secret_key_base: secret_key_base
 
@@ -169,37 +170,7 @@ if use_grafana_cloud do
     otlp_headers: [{"Authorization", "Basic #{otel_auth}"}]
 
   if prometheus_endpoint do
-    prometheus_username = System.get_env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")
-
-    # Build the base PromEx configuration
-    prom_ex_config = [
-      manual_metrics_start_delay: :no_delay,
-      drop_metrics_groups: [],
-      metrics_server: [
-        port: String.to_integer(System.get_env("PROM_EX_PORT", "9568")),
-        path: "/metrics"
-      ],
-      grafana_agent: [
-        working_directory: "/tmp/prom_ex",
-        config_opts: [
-          # Local metrics server config
-          metrics_server_path: "/metrics",
-          metrics_server_port: String.to_integer(System.get_env("PROM_EX_PORT", "9568")),
-          metrics_server_scheme: "http",
-          metrics_server_host: "localhost",
-
-          # Grafana Cloud remote write config
-          prometheus_url: prometheus_endpoint,
-          prometheus_username: prometheus_username,
-          prometheus_password: grafana_api_key,
-
-          # Instance identification
-          instance: System.get_env("FLY_APP_NAME") || "setlistify",
-          job: "setlistify",
-          scrape_interval: "15s"
-        ]
-      ]
-    ]
+    prom_ex_config = [manual_metrics_start_delay: :no_delay, drop_metrics_groups: []]
 
     # Add Grafana dashboard configuration with dedicated dashboard API key
     # Prefer dedicated dashboard key (service account) over the OTLP key
@@ -221,6 +192,14 @@ if use_grafana_cloud do
       end
 
     config :setlistify, Setlistify.PromEx, prom_ex_config
+
+    config :setlistify, Setlistify.PromEx.RemoteWrite,
+      request: [
+        url: prometheus_endpoint,
+        auth: {:basic, "#{System.get_env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")}:#{grafana_api_key}"}
+      ],
+      labels: %{"job" => "setlistify", "instance" => System.get_env("FLY_APP_NAME") || "setlistify"},
+      interval: to_timeout(second: 15)
   end
 
   # Logs / Loki
@@ -262,8 +241,8 @@ else
   # OpenTelemetry / Tempo
   config :opentelemetry_exporter,
     otlp_protocol: :http_protobuf,
-    otlp_traces_endpoint: "http://localhost:4318/v1/traces",
     # Local PromEx configuration (skip for test environment)
+    otlp_traces_endpoint: "http://localhost:4318/v1/traces",
     otlp_headers: []
 
   if config_env() != :test do

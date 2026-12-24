@@ -9,7 +9,7 @@ import Config
 
 # Configure esbuild (the version is required)
 config :esbuild,
-  version: "0.14.41",
+  version: "0.28.2",
   default: [
     args: ~w(js/app.js --bundle --target=es2017 --outdir=../priv/static/assets --external:/fonts/* --external:/images/*),
     cd: Path.expand("../assets", __DIR__),
@@ -28,8 +28,14 @@ config :opentelemetry, :resource,
     namespace: "setlistify"
   ]
 
+config :phoenix, :filter_parameters, ["password", "secret", "token", "code", "state"]
+
 # Use Elixir's built-in JSON module for Phoenix
 config :phoenix, :json_library, JSON
+
+# Apple Music compresses some replies even when not asked to, and Req no longer
+# decompresses by default
+config :req, default_options: [compressed: true]
 
 # Configures the endpoint
 config :setlistify, SetlistifyWeb.Endpoint,
@@ -43,7 +49,7 @@ config :setlistify, SetlistifyWeb.Endpoint,
 
 # Configure tailwind (the version is required)
 config :tailwind,
-  version: "4.1.7",
+  version: "4.3.5",
   setlistify: [
     args: ~w(
       --input=assets/css/app.css
