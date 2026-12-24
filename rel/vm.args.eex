@@ -1,0 +1,13 @@
+## Smaller tables. The defaults reserve room for over a million processes, and for as
+## many ports as the open file limit allows
++P 65536
++Q 8192
+
+## Give memory back to the OS sooner, for slightly more CPU use: small allocator carriers,
+## separate carriers for blocks over 32 KB, and no carrier sharing or caching.
+## These depend on the emulator's internals, so measure again after an OTP upgrade
++Musmbcs 256
++Mulmbcs 256
++Musbct 32
++Muacul 0
++MMmcs 0

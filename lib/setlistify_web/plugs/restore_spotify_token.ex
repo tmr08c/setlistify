@@ -1,6 +1,6 @@
 defmodule SetlistifyWeb.Plugs.RestoreSpotifyToken do
   @moduledoc """
-  A plug that restores Spotify token processes from encrypted session tokens.
+  A plug that restores Spotify token processes from signed session tokens.
 
   This plug checks if a session process exists for the user_id stored in the session.
   If not, it attempts to use the stored refresh token to create a new session process.
@@ -37,7 +37,14 @@ defmodule SetlistifyWeb.Plugs.RestoreSpotifyToken do
           {:ok, _pid} = SessionSupervisor.start_user_token(user_id, user_session)
           conn
 
-        {:error, _reason} ->
+        {:error, reason} when reason != :invalid_token ->
+          Phoenix.Controller.put_flash(
+            conn,
+            :error,
+            "We couldn't reach Spotify. Please reload the page to try again."
+          )
+
+        {:error, :invalid_token} ->
           conn
           |> clear_session()
           |> Phoenix.Controller.put_flash(

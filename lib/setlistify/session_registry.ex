@@ -1,6 +1,6 @@
 defmodule Setlistify.SessionRegistry do
   @moduledoc """
-  Shared registry helpers for provider session managers.
+  Shared registry and call helpers for provider session managers.
 
   Both `Spotify.SessionManager` and `AppleMusic.SessionManager` register
   processes in `Setlistify.UserSessionRegistry` under a `{provider, user_id}`
@@ -9,6 +9,7 @@ defmodule Setlistify.SessionRegistry do
   """
 
   @registry Setlistify.UserSessionRegistry
+  @call_timeout to_timeout(second: 5)
 
   @doc """
   Returns a `:via` tuple for registering or naming a process.
@@ -39,5 +40,20 @@ defmodule Setlistify.SessionRegistry do
       [{pid, _}] -> {:ok, pid}
       [] -> :error
     end
+  end
+
+  @doc """
+  Calls a session manager process.
+
+  A session process can stop between being looked up and replying, and a call that
+  waits on a token refresh can time out. Both are returned as errors so they don't
+  take down the caller. Crashes of the session process still propagate.
+  """
+  @spec call(pid(), term(), timeout()) :: term() | {:error, :not_found | :timeout}
+  def call(pid, message, timeout \\ @call_timeout) do
+    GenServer.call(pid, message, timeout)
+  catch
+    :exit, {:timeout, {GenServer, :call, _}} -> {:error, :timeout}
+    :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal, :shutdown] -> {:error, :not_found}
   end
 end

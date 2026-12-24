@@ -12,4 +12,4 @@ Application.put_env(:setlistify, :apple_music_api_client, Setlistify.AppleMusic.
 Hammox.defmock(Setlistify.Tidal.API.MockClient, for: Setlistify.Tidal.API)
 Application.put_env(:setlistify, :tidal_api_client, Setlistify.Tidal.API.MockClient)
 
-ExUnit.start()
+ExUnit.start(assert_receive_timeout: 1000)
