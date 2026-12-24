@@ -7,16 +7,11 @@ defmodule SetlistifyWeb.Layouts.AppTest do
   alias Setlistify.Spotify.UserSession
 
   describe "authentication UI elements" do
-    test "displays sign in links when user is not authenticated", %{conn: conn} do
-      {:ok, view, html} = live(conn, ~p"/")
+    test "does not offer Spotify sign in", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
 
-      assert html =~ "Spotify"
-      assert has_element?(view, "a[title='Sign in with Spotify']")
-
-      render_click(element(view, "a[title='Sign in with Spotify']"))
-      {path, _flash} = assert_redirect(view)
-      assert path =~ "/signin/spotify"
-      assert path =~ "redirect_to"
+      assert has_element?(view, "#apple-music-auth-form")
+      refute has_element?(view, "a[href^='/signin/spotify']")
     end
 
     test "displays sign out link when user is authenticated", %{conn: conn} do

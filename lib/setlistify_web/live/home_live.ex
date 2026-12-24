@@ -67,7 +67,7 @@ defmodule SetlistifyWeb.HomeLive do
           </.step_card>
 
           <.step_card number={3} title="Create Playlist">
-            With one click, generate a Spotify playlist of the entire show
+            With one click, generate an Apple Music playlist of the entire show
           </.step_card>
         </div>
       </.section_container>
