@@ -424,6 +424,27 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
              view |> element("#create-playlist") |> render_click()
   end
 
+  test "an open page creates its playlist with the refreshed token", %{conn: conn} do
+    {conn, user_session, path} = log_in_spotify_user_viewing(conn, ["found"])
+    expect(Spotify.API.MockClient, :search_for_track, fn _, _, _, _ -> %{track_id: "spotify:track:1"} end)
+
+    {:ok, view, _html} = live(conn, path)
+    render_async(view)
+
+    expect(Spotify.API.MockClient, :refresh_token, fn "refresh_token" ->
+      {:ok, %{access_token: "new_token", refresh_token: "new_refresh_token", expires_in: 3600}}
+    end)
+
+    {:ok, refreshed_session} = SessionManager.refresh_session(user_session.user_id)
+
+    expect(Spotify.API.MockClient, :create_playlist, fn ^refreshed_session, _name, _description, _tracks ->
+      {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
+    end)
+
+    assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
+             view |> element("#create-playlist") |> render_click()
+  end
+
   for {reason, message} <- [
         tracks_addition_failed: "Delete the empty playlist before you try again",
         playlist_unconfirmed: "Check your library before you try again",
