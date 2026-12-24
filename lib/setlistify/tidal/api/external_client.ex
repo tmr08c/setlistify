@@ -263,7 +263,14 @@ defmodule Setlistify.Tidal.API.ExternalClient do
 
   defp normalize_artist(name), do: name |> String.downcase() |> String.trim()
 
-  def create_playlist(user_session, name, description) do
+  def create_playlist(user_session, name, description, track_ids) do
+    with {:ok, playlist} <- create_empty_playlist(user_session, name, description),
+         :ok <- add_tracks(user_session, playlist.id, track_ids) do
+      {:ok, playlist}
+    end
+  end
+
+  defp create_empty_playlist(user_session, name, description) do
     OpenTelemetry.Tracer.with_span "Setlistify.Tidal.API.ExternalClient.create_playlist" do
       Logger.info("Creating playlist", %{
         name: name,
@@ -291,8 +298,7 @@ defmodule Setlistify.Tidal.API.ExternalClient do
       end
 
       case with_token_refresh(user_session, request_fn, "playlist creation") do
-        {:ok, %{status: 201} = resp} ->
-          playlist_id = resp.body |> Map.fetch!("data") |> Map.fetch!("id")
+        {:ok, %{status: 201, body: %{"data" => %{"id" => playlist_id}}}} ->
           external_url = @playlist_url_base <> playlist_id
 
           OpenTelemetry.Tracer.set_attributes([
@@ -307,6 +313,11 @@ defmodule Setlistify.Tidal.API.ExternalClient do
 
           {:ok, %{id: playlist_id, external_url: external_url}}
 
+        {:ok, %{status: 201}} ->
+          Logger.error("Unreadable response creating playlist")
+          OpenTelemetry.Tracer.set_status(:error, "Unreadable response")
+          {:error, :playlist_unconfirmed}
+
         {:ok, response} ->
           Logger.error("Unexpected response creating playlist: #{inspect(response)}")
 
@@ -317,6 +328,11 @@ defmodule Setlistify.Tidal.API.ExternalClient do
 
           {:error, :playlist_creation_failed}
 
+        {:error, exception} when is_exception(exception) ->
+          Logger.error("Request failed creating playlist: #{inspect(exception)}")
+          OpenTelemetry.Tracer.set_status(:error, inspect(exception))
+          {:error, :playlist_unconfirmed}
+
         {:error, reason} = error ->
           OpenTelemetry.Tracer.set_status(:error, inspect(reason))
           error
@@ -324,9 +340,7 @@ defmodule Setlistify.Tidal.API.ExternalClient do
     end
   end
 
-  def add_tracks_to_playlist(_, _, []), do: {:ok, :no_tracks}
-
-  def add_tracks_to_playlist(user_session, playlist_id, tracks) do
+  defp add_tracks(user_session, playlist_id, tracks) do
     OpenTelemetry.Tracer.with_span "Setlistify.Tidal.API.ExternalClient.add_tracks_to_playlist" do
       Logger.info("Adding tracks to playlist", %{
         playlist_id: playlist_id,
@@ -351,11 +365,12 @@ defmodule Setlistify.Tidal.API.ExternalClient do
             track_count: length(tracks)
           })
 
-          {:ok, :tracks_added}
+          :ok
 
-        {:error, reason} = error ->
+        {:error, reason} ->
+          Logger.error("Failed to add tracks to playlist: #{inspect(reason)}", %{playlist_id: playlist_id})
           OpenTelemetry.Tracer.set_status(:error, inspect(reason))
-          error
+          {:error, :tracks_addition_failed}
       end
     end
   end

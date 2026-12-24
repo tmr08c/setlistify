@@ -70,6 +70,12 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
     |> Plug.Conn.send_resp(status, JSON.encode!(body))
   end
 
+  defp expect_playlist_created(id) do
+    Req.Test.expect(MyTidalStub, fn %{request_path: "/v2/playlists"} = conn ->
+      json_api_resp(conn, 201, %{"data" => %{"id" => id, "type" => "playlists"}})
+    end)
+  end
+
   # A syntactically valid JWT carrying the given claims in its payload — the
   # signature is not verified by the client, so a placeholder segment is fine.
   defp jwt(claims) do
@@ -232,7 +238,7 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
     end
   end
 
-  describe "create_playlist/3" do
+  describe "create_playlist/4" do
     test "creates an UNLISTED playlist with a JSON:API body and idempotency key",
          %{user_session: user_session} do
       Req.Test.stub(MyTidalStub, fn %{method: "POST"} = conn ->
@@ -264,7 +270,7 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
       end)
 
       assert {:ok, playlist} =
-               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description")
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", [])
 
       assert playlist.id == "5a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
       assert playlist.external_url == "https://tidal.com/playlist/5a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
@@ -280,8 +286,8 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
         json_api_resp(conn, 201, %{"data" => %{"id" => "same-playlist", "type" => "playlists"}})
       end)
 
-      {:ok, _} = ExternalClient.create_playlist(user_session, "Name", "Description")
-      {:ok, _} = ExternalClient.create_playlist(user_session, "Name", "Description")
+      {:ok, _} = ExternalClient.create_playlist(user_session, "Name", "Description", [])
+      {:ok, _} = ExternalClient.create_playlist(user_session, "Name", "Description", [])
 
       assert_receive {:idempotency_key, first_key}
       assert_receive {:idempotency_key, second_key}
@@ -297,7 +303,7 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
       end)
 
       assert {:error, :playlist_creation_failed} =
-               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description")
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", ["1"])
     end
 
     @tag :capture_log
@@ -309,14 +315,29 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
       end)
 
       assert {:error, {:rate_limited, 4}} =
-               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description")
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", ["1"])
     end
-  end
 
-  describe "add_tracks_to_playlist/3" do
+    @tag :capture_log
+    test "reports an unreadable reply as unconfirmed", %{user_session: user_session} do
+      Req.Test.expect(MyTidalStub, fn conn -> json_api_resp(conn, 201, %{}) end)
+
+      assert {:error, :playlist_unconfirmed} =
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", ["1"])
+    end
+
+    @tag :capture_log
+    test "reports a lost reply as unconfirmed", %{user_session: user_session} do
+      Req.Test.expect(MyTidalStub, &Req.Test.transport_error(&1, :timeout))
+
+      assert {:error, :playlist_unconfirmed} =
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", ["1"])
+    end
+
     test "adds tracks in chunks of 20 with per-chunk idempotency keys", %{user_session: user_session} do
       test_pid = self()
       tracks = Enum.map(1..45, &"track-#{&1}")
+      expect_playlist_created("playlist123")
 
       Req.Test.expect(MyTidalStub, 3, fn %{method: "POST"} = conn ->
         assert conn.request_path == "/v2/playlists/playlist123/relationships/items"
@@ -337,8 +358,8 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
         Plug.Conn.send_resp(conn, 201, "")
       end)
 
-      assert {:ok, :tracks_added} =
-               ExternalClient.add_tracks_to_playlist(user_session, "playlist123", tracks)
+      assert {:ok, %{id: "playlist123"}} =
+               ExternalClient.create_playlist(user_session, "Name", "Description", tracks)
 
       assert_receive {:chunk, first_chunk, first_key}
       assert_receive {:chunk, second_chunk, second_key}
@@ -354,18 +375,20 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
     @tag :capture_log
     test "halts on the first failing chunk", %{user_session: user_session} do
       tracks = Enum.map(1..25, &"track-#{&1}")
+      expect_playlist_created("playlist123")
 
       Req.Test.expect(MyTidalStub, fn conn -> Plug.Conn.send_resp(conn, 201, "") end)
       Req.Test.expect(MyTidalStub, fn conn -> Plug.Conn.send_resp(conn, 500, "") end)
 
       assert {:error, :tracks_addition_failed} =
-               ExternalClient.add_tracks_to_playlist(user_session, "playlist123", tracks)
+               ExternalClient.create_playlist(user_session, "Name", "Description", tracks)
     end
 
     @tag :capture_log
-    test "surfaces a mid-chunk 429 as {:error, {:rate_limited, retry_after}}",
+    test "reports a mid-chunk 429 as :tracks_addition_failed, because the playlist exists",
          %{user_session: user_session} do
       tracks = Enum.map(1..25, &"track-#{&1}")
+      expect_playlist_created("playlist123")
 
       Req.Test.expect(MyTidalStub, fn conn -> Plug.Conn.send_resp(conn, 201, "") end)
 
@@ -375,13 +398,15 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
         |> Plug.Conn.send_resp(429, "")
       end)
 
-      assert {:error, {:rate_limited, 4}} =
-               ExternalClient.add_tracks_to_playlist(user_session, "playlist123", tracks)
+      assert {:error, :tracks_addition_failed} =
+               ExternalClient.create_playlist(user_session, "Name", "Description", tracks)
     end
 
-    test "handles empty track list gracefully", %{user_session: user_session} do
-      assert {:ok, :no_tracks} =
-               ExternalClient.add_tracks_to_playlist(user_session, "playlist123", [])
+    test "makes no add request for an empty track list", %{user_session: user_session} do
+      expect_playlist_created("playlist123")
+
+      assert {:ok, %{id: "playlist123"}} =
+               ExternalClient.create_playlist(user_session, "Name", "Description", [])
     end
   end
 
@@ -599,7 +624,7 @@ defmodule Setlistify.Tidal.Api.ExternalClientTest do
       end)
 
       assert {:error, :token_refresh_failed} =
-               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description")
+               ExternalClient.create_playlist(user_session, "Test Playlist", "Test Description", ["1"])
     end
   end
 end

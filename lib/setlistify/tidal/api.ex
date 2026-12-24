@@ -27,15 +27,11 @@ defmodule Setlistify.Tidal.API do
     )
   end
 
-  @callback create_playlist(UserSession.t(), String.t(), String.t()) ::
+  @callback create_playlist(UserSession.t(), String.t(), String.t(), [String.t()]) ::
               {:ok, %{id: String.t(), external_url: String.t()}}
               | {:error, atom() | {atom(), term()}}
-  def create_playlist(user_session, name, description), do: impl().create_playlist(user_session, name, description)
-
-  @callback add_tracks_to_playlist(UserSession.t(), String.t(), [String.t()]) ::
-              {:ok, atom()} | {:error, atom() | {atom(), term()}}
-  def add_tracks_to_playlist(user_session, playlist_id, tracks),
-    do: impl().add_tracks_to_playlist(user_session, playlist_id, tracks)
+  def create_playlist(user_session, name, description, track_ids),
+    do: impl().create_playlist(user_session, name, description, track_ids)
 
   @doc """
   Exchanges an authorization code (plus the PKCE `code_verifier` generated at

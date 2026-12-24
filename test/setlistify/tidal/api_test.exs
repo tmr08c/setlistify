@@ -62,23 +62,14 @@ defmodule Setlistify.Tidal.APITest do
     end
   end
 
-  describe "create_playlist/3" do
+  describe "create_playlist/4" do
     test "delegates to the impl", %{user_session: user_session} do
-      expect(MockClient, :create_playlist, 1, fn _session, "Name", "Description" ->
+      expect(MockClient, :create_playlist, 1, fn _session, "Name", "Description", ["track-1"] ->
         {:ok, %{id: "playlist-id", external_url: "https://tidal.com/playlist/playlist-id"}}
       end)
 
-      assert {:ok, %{id: "playlist-id"}} = API.create_playlist(user_session, "Name", "Description")
-    end
-  end
-
-  describe "add_tracks_to_playlist/3" do
-    test "delegates to the impl", %{user_session: user_session} do
-      expect(MockClient, :add_tracks_to_playlist, 1, fn _session, "playlist-id", ["track-1"] ->
-        {:ok, :tracks_added}
-      end)
-
-      assert {:ok, :tracks_added} = API.add_tracks_to_playlist(user_session, "playlist-id", ["track-1"])
+      assert {:ok, %{id: "playlist-id"}} =
+               API.create_playlist(user_session, "Name", "Description", ["track-1"])
     end
   end
 
