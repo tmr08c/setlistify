@@ -161,8 +161,6 @@ defmodule SetlistifyWeb.SearchLive do
 
   defp should_show_pagination?(_), do: false
 
-  defp total_pages(nil), do: 1
-
   defp total_pages(%{total: total, items_per_page: items_per_page}) when items_per_page > 0 do
     ceil(total / items_per_page)
   end
@@ -177,7 +175,7 @@ defmodule SetlistifyWeb.SearchLive do
     ~H"""
     <nav class="flex justify-center mt-8" aria-label="Pagination Navigation">
       <div class="flex items-center gap-6">
-        <!-- Previous -->
+        <%!-- Previous --%>
         <%= if @page > 1 do %>
           <.link
             navigate={build_pagination_url(@query, @page - 1)}
@@ -190,13 +188,13 @@ defmodule SetlistifyWeb.SearchLive do
             ← Prev
           </span>
         <% end %>
-        
-    <!-- Page Numbers -->
+
+        <%!-- Page Numbers --%>
         <div class="flex items-center gap-4">
           {render_page_numbers(assigns)}
         </div>
-        
-    <!-- Next -->
+
+        <%!-- Next --%>
         <%= if @page < @total_pages do %>
           <.link
             navigate={build_pagination_url(@query, @page + 1)}

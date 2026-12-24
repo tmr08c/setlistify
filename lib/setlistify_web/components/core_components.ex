@@ -599,7 +599,7 @@ defmodule SetlistifyWeb.CoreComponents do
   width, height, and background color classes.
 
   Icons are extracted from the `deps/heroicons` directory and bundled within
-  your compiled app.css by the plugin in your `assets/tailwind.config.js`.
+  your compiled app.css by the plugin in `assets/vendor/heroicons.js`.
 
   ## Examples
 
@@ -608,10 +608,11 @@ defmodule SetlistifyWeb.CoreComponents do
   """
   attr :name, :string, required: true
   attr :class, :any, default: nil
+  attr :rest, :global
 
   def icon(%{name: "hero-" <> _} = assigns) do
     ~H"""
-    <span class={[@name, @class]} />
+    <span class={[@name, @class]} {@rest} />
     """
   end
 
@@ -696,12 +697,12 @@ defmodule SetlistifyWeb.CoreComponents do
   def logo(assigns) do
     ~H"""
     <div class="w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center relative">
-      <!-- Record grooves with better spacing and contrast -->
+      <%!-- Record grooves with better spacing and contrast --%>
       <div class="absolute w-7 h-7 border-[1.5px] border-black/20 rounded-full"></div>
       <div class="absolute w-5 h-5 border-[1.5px] border-black/20 rounded-full"></div>
       <div class="absolute w-3 h-3 border border-black/20 rounded-full"></div>
-      
-    <!-- Center hole -->
+
+      <%!-- Center hole --%>
       <div class="w-2 h-2 bg-black rounded-full"></div>
     </div>
     """
@@ -732,7 +733,7 @@ defmodule SetlistifyWeb.CoreComponents do
         type="submit"
         class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 bg-emerald-500 rounded-full flex items-center justify-center hover:bg-emerald-400 transition-colors"
       >
-        <Heroicons.magnifying_glass class="w-4 h-4 sm:w-5 sm:h-5 text-black" />
+        <.icon name="hero-magnifying-glass" class="w-4 h-4 sm:w-5 sm:h-5 text-black" />
       </button>
     </div>
     """
@@ -778,6 +779,7 @@ defmodule SetlistifyWeb.CoreComponents do
         id="rotating-text"
         class={[@computed_text_classes]}
         phx-hook="RotatingText"
+        phx-update="ignore"
         data-texts={JSON.encode!(@texts)}
       >
         <span>{List.first(@texts)}</span>

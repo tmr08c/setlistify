@@ -8,8 +8,14 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   require Logger
   require OpenTelemetry.Tracer
 
+  @session_request_opts [
+    pool_timeout: 500,
+    connect_options: [timeout: 1500],
+    receive_timeout: 2500,
+    retry: false
+  ]
+
   defp client(%UserSession{access_token: token}, endpoint \\ "https://api.spotify.com/v1/") do
-    Logger.debug("Current Spotify API client token: #{token}")
     default_opts = [base_url: endpoint, auth: {:bearer, token}]
     config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 
@@ -182,95 +188,65 @@ defmodule Setlistify.Spotify.API.ExternalClient do
 
   defp normalize_artist(name), do: name |> String.downcase() |> String.trim()
 
-  def create_playlist(user_session, name, description) do
-    OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.ExternalClient.create_playlist" do
-      Logger.info("Creating playlist", %{
-        name: name,
-        user_id: user_session.user_id
-      })
+  def create_playlist(user_session, name, description, track_ids) do
+    with {:ok, playlist} <- create_empty_playlist(user_session, name, description),
+         :ok <- add_tracks(user_session, playlist.id, track_ids) do
+      {:ok, playlist}
+    end
+  end
 
-      request_fn = fn req ->
-        Req.post(req,
-          url: "/users/#{user_session.user_id}/playlists",
-          json: %{
-            name: name,
-            description: description,
-            public: false
-          }
-        )
-      end
+  defp create_empty_playlist(user_session, name, description) do
+    OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.ExternalClient.create_playlist" do
+      Logger.info("Creating playlist", %{name: name, user_id: user_session.user_id})
+
+      request_fn = &Req.post(&1, url: "/me/playlists", json: %{name: name, description: description, public: false})
 
       case with_token_refresh(user_session, request_fn, "playlist creation") do
-        {:ok, %{status: status} = resp} when status in [200, 201] ->
-          playlist_id = Map.fetch!(resp.body, "id")
-          external_url = resp.body |> Map.fetch!("external_urls") |> Map.fetch!("spotify")
-
-          OpenTelemetry.Tracer.set_attributes([
-            {"playlist.id", playlist_id},
-            {"playlist.url", external_url}
-          ])
-
+        {:ok, %{status: status, body: %{"id" => playlist_id, "external_urls" => %{"spotify" => external_url}}}}
+        when status in [200, 201] ->
+          OpenTelemetry.Tracer.set_attributes([{"playlist.id", playlist_id}, {"playlist.url", external_url}])
           OpenTelemetry.Tracer.set_status(:ok, "")
-
-          Logger.info("Playlist created successfully", %{
-            playlist_id: playlist_id,
-            name: name
-          })
-
+          Logger.info("Playlist created successfully", %{playlist_id: playlist_id, name: name})
           {:ok, %{id: playlist_id, external_url: external_url}}
+
+        {:ok, %{status: status}} when status in [200, 201] ->
+          Logger.error("Unreadable response creating playlist")
+          OpenTelemetry.Tracer.set_status(:error, "Unreadable response")
+          {:error, :playlist_unconfirmed}
 
         {:ok, response} ->
           Logger.error("Unexpected response creating playlist: #{inspect(response)}")
-
-          OpenTelemetry.Tracer.set_status(
-            :error,
-            "Unexpected response: status #{response.status}"
-          )
-
+          OpenTelemetry.Tracer.set_status(:error, "Unexpected response: status #{response.status}")
           {:error, :playlist_creation_failed}
 
-        {:error, reason} = error ->
+        {:error, reason} when is_atom(reason) ->
           OpenTelemetry.Tracer.set_status(:error, inspect(reason))
-          error
+          {:error, reason}
+
+        {:error, exception} ->
+          Logger.error("Request failed creating playlist: #{inspect(exception)}")
+          OpenTelemetry.Tracer.set_status(:error, inspect(exception))
+          {:error, :playlist_unconfirmed}
       end
     end
   end
 
-  def add_tracks_to_playlist(_, _, []), do: {:ok, :no_tracks}
-
-  def add_tracks_to_playlist(user_session, playlist_id, tracks) do
+  defp add_tracks(user_session, playlist_id, track_ids) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.ExternalClient.add_tracks_to_playlist" do
-      Logger.info("Adding tracks to playlist", %{
-        playlist_id: playlist_id,
-        track_count: length(tracks),
-        user_id: user_session.user_id
-      })
-
-      request_fn = fn req ->
-        Req.post(req,
-          url: "/playlists/#{playlist_id}/tracks",
-          json: %{uris: tracks}
-        )
-      end
+      metadata = %{playlist_id: playlist_id, track_count: length(track_ids), user_id: user_session.user_id}
+      Logger.info("Adding tracks to playlist", metadata)
+      request_fn = &Req.post(&1, url: "/playlists/#{playlist_id}/items", json: %{uris: track_ids})
 
       case with_token_refresh(user_session, request_fn, "adding tracks to playlist") do
-        {:ok, %{status: 201}} ->
-          Logger.info("Tracks added successfully", %{
-            playlist_id: playlist_id,
-            track_count: length(tracks)
-          })
-
+        {:ok, %{status: status}} when status in [200, 201] ->
+          Logger.info("Tracks added successfully", metadata)
           OpenTelemetry.Tracer.set_status(:ok, "")
-          {:ok, :tracks_added}
+          :ok
 
-        {:ok, response} ->
-          Logger.error("Failed to add tracks to playlist: #{inspect(response)}")
-          OpenTelemetry.Tracer.set_status(:error, "Failed: status #{response.status}")
+        {_, failure} ->
+          Logger.error("Failed to add tracks to playlist: #{inspect(failure)}", metadata)
+          OpenTelemetry.Tracer.set_status(:error, "Failed to add tracks")
           {:error, :tracks_addition_failed}
-
-        {:error, reason} = error ->
-          OpenTelemetry.Tracer.set_status(:error, inspect(reason))
-          error
       end
     end
   end
@@ -327,7 +303,7 @@ defmodule Setlistify.Spotify.API.ExternalClient do
       client_id = Application.fetch_env!(:setlistify, :spotify_client_id)
       client_secret = Application.fetch_env!(:setlistify, :spotify_client_secret)
 
-      default_opts = [base_url: "https://accounts.spotify.com/api/token"]
+      default_opts = [base_url: "https://accounts.spotify.com/api/token"] ++ @session_request_opts
       config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 
       req =
@@ -347,16 +323,22 @@ defmodule Setlistify.Spotify.API.ExternalClient do
         )
 
       case result do
-        {:ok, %{status: 200, body: body}} ->
+        {:ok, %{status: 200, body: %{"access_token" => access_token, "expires_in" => expires_in} = body}}
+        when is_binary(access_token) and is_integer(expires_in) ->
           Logger.info("Successfully refreshed token")
           OpenTelemetry.Tracer.set_status(:ok, "")
 
           {:ok,
            %{
-             access_token: body["access_token"],
+             access_token: access_token,
              refresh_token: body["refresh_token"] || refresh_token,
-             expires_in: body["expires_in"]
+             expires_in: expires_in
            }}
+
+        {:ok, %{status: 200}} ->
+          Logger.error("Token refresh returned an invalid response")
+          OpenTelemetry.Tracer.set_status(:error, "Invalid response format")
+          {:error, :invalid_response}
 
         {:ok, %{status: status}} when status in [400, 401] ->
           Logger.error("Token refresh failed with status #{status}")
@@ -374,7 +356,7 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   def refresh_to_user_session(refresh_token) do
     case refresh_token(refresh_token) do
       {:ok, tokens} ->
-        build_user_session_from_tokens(tokens)
+        build_user_session_from_tokens(tokens, @session_request_opts)
 
       {:error, reason} ->
         Logger.error("Failed to refresh token: #{inspect(reason)}")
@@ -444,16 +426,13 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   end
 
   # Helper function to fetch user profile and create UserSession from tokens
-  defp build_user_session_from_tokens(tokens) do
+  defp build_user_session_from_tokens(tokens, request_opts \\ []) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.API.ExternalClient.build_user_session_from_tokens" do
       OpenTelemetry.Tracer.set_attributes([
         {"peer.service", "spotify"}
       ])
 
-      default_opts = [
-        base_url: "https://api.spotify.com/v1/",
-        auth: {:bearer, tokens.access_token}
-      ]
+      default_opts = [base_url: "https://api.spotify.com/v1/", auth: {:bearer, tokens.access_token}] ++ request_opts
 
       config_opts = Application.get_env(:setlistify, :spotify_req_options, [])
 

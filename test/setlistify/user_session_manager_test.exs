@@ -99,6 +99,24 @@ defmodule Setlistify.UserSessionManagerTest do
       end
     end
 
+    test "does not restart a supervised session", %{
+      user_id: user_id,
+      spotify_session: spotify_session,
+      apple_music_session: apple_music_session
+    } do
+      for {key, supervisor, session} <- [
+            {:spotify, Setlistify.Spotify.SessionSupervisor, spotify_session},
+            {:apple_music, Setlistify.AppleMusic.SessionSupervisor, apple_music_session}
+          ] do
+        {:ok, _pid} = supervisor.start_user_token(user_id, session)
+        assert :ok = UserSessionManager.stop({key, user_id})
+
+        # The supervisor handles messages in order, so any restart is done once this returns
+        DynamicSupervisor.count_children(Setlistify.UserSessionSupervisor)
+        refute_in_registry({key, user_id}, max_attempts: 20)
+      end
+    end
+
     test "returns :not_found when no session exists" do
       assert {:error, :not_found} = UserSessionManager.stop({:spotify, unique_user_id()})
       assert {:error, :not_found} = UserSessionManager.stop({:apple_music, unique_user_id()})
