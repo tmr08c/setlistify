@@ -70,7 +70,7 @@ config :setlistify, SetlistifyWeb.Endpoint,
   ]
 
 # Aggressive retry interval for DeveloperTokenManager in dev so a misconfigured
-# Apple Music PEM surfaces quickly. Prod uses the 5-minute default baked into
+# Apple Music PEM surfaces quickly. Prod uses the 15-minute default baked into
 # the module.
 config :setlistify, apple_music_retry_interval_ms: 30 * 1_000
 

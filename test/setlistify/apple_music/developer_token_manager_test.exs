@@ -152,6 +152,28 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManagerTest do
     end
   end
 
+  test "each attempt reaches the exported metrics" do
+    start_supervised!(DeveloperTokenManager)
+    before = metrics()
+
+    attempt(:refresh_token)
+    DeveloperTokenManager.regenerate_token()
+    assert metrics()["signing_healthy"] == 1
+
+    Application.put_env(:setlistify, :apple_music_private_key, "not-a-pem")
+    capture_log(fn -> attempt(:retry_generate) end)
+    assert metrics()["signing_healthy"] == 0
+
+    for labels <- [
+          ~s({outcome="ok",phase="refresh"}),
+          ~s({outcome="ok",phase="regenerate"}),
+          ~s({outcome="error",phase="retry"})
+        ] do
+      series = "attempt_total" <> labels
+      assert metrics()[series] == Map.get(before, series, 0) + 1
+    end
+  end
+
   describe "what gets logged when signing fails" do
     for {name, pem} <- [
           {"not a key",
@@ -182,5 +204,17 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManagerTest do
 
       refute inspect(:sys.get_state(DeveloperTokenManager)) =~ token
     end
+  end
+
+  defp attempt(message) do
+    send(DeveloperTokenManager, message)
+    :sys.get_state(DeveloperTokenManager)
+  end
+
+  defp metrics do
+    for line <- String.split(PromEx.get_metrics(Setlistify.PromEx), "\n"),
+        [_, series, value] <- [Regex.run(~r/^setlistify_\w*developer_token_(\S+) (\d+)$/, line)],
+        into: %{},
+        do: {series, String.to_integer(value)}
   end
 end

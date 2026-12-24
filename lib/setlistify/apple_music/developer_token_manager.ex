@@ -57,7 +57,7 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
 
   @refresh_threshold 5 * 60
   @default_ttl_seconds 30 * 24 * 60 * 60
-  @default_retry_interval_ms 5 * 60 * 1_000
+  @default_retry_interval_ms 15 * 60 * 1_000
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
@@ -87,13 +87,12 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
   end
 
   def handle_continue(:generate_token, %State{} = state) do
-    case generate_and_sign() do
+    case attempt(:generate) do
       {:ok, token, expires_at} ->
         timer_ref = schedule_refresh(expires_at, state.timer_ref)
         {:noreply, %{state | token: token, expires_at: expires_at, timer_ref: timer_ref}}
 
-      {:error, reason} ->
-        log_token_error(:generate, reason)
+      {:error, _reason} ->
         timer_ref = schedule_retry(state)
         {:noreply, %{state | token: nil, expires_at: nil, timer_ref: timer_ref}}
     end
@@ -108,40 +107,37 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
   end
 
   def handle_call(:regenerate_token, _from, %State{} = state) do
-    case generate_and_sign() do
+    case attempt(:regenerate) do
       {:ok, token, expires_at} ->
         timer_ref = schedule_refresh(expires_at, state.timer_ref)
         new_state = %{state | token: token, expires_at: expires_at, timer_ref: timer_ref}
         {:reply, token, new_state}
 
-      {:error, reason} ->
-        log_token_error(:regenerate, reason)
+      {:error, _reason} ->
         {:reply, state.token, state}
     end
   end
 
   def handle_info(:refresh_token, %State{} = state) do
-    case generate_and_sign() do
+    case attempt(:refresh) do
       {:ok, token, expires_at} ->
         timer_ref = schedule_refresh(expires_at, state.timer_ref)
         {:noreply, %{state | token: token, expires_at: expires_at, timer_ref: timer_ref}}
 
-      {:error, reason} ->
-        log_token_error(:refresh, reason)
+      {:error, _reason} ->
         timer_ref = schedule_retry(state)
         {:noreply, %{state | timer_ref: timer_ref}}
     end
   end
 
   def handle_info(:retry_generate, %State{} = state) do
-    case generate_and_sign() do
+    case attempt(:retry) do
       {:ok, token, expires_at} ->
         Logger.info("Apple Music developer token recovered after earlier failure")
         timer_ref = schedule_refresh(expires_at, state.timer_ref)
         {:noreply, %{state | token: token, expires_at: expires_at, timer_ref: timer_ref}}
 
-      {:error, reason} ->
-        log_token_error(:retry, reason)
+      {:error, _reason} ->
         timer_ref = schedule_retry(state)
         {:noreply, %{state | timer_ref: timer_ref}}
     end
@@ -152,6 +148,22 @@ defmodule Setlistify.AppleMusic.DeveloperTokenManager do
   end
 
   defp expired?(%State{}), do: false
+
+  defp attempt(phase) do
+    result = generate_and_sign()
+    outcome = elem(result, 0)
+    healthy = if outcome == :ok, do: 1, else: 0
+
+    with {:error, reason} <- result, do: log_token_error(phase, reason)
+
+    :telemetry.execute(
+      [:setlistify, :apple_music, :developer_token, :attempt],
+      %{healthy: healthy},
+      %{phase: phase, outcome: outcome}
+    )
+
+    result
+  end
 
   defp generate_and_sign do
     now = System.system_time(:second)
