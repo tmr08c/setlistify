@@ -9,9 +9,8 @@ cd "$(dirname "$0")/.."
 bin/setup
 
 is_port_available() {
-    # bash's /dev/tcp needs no external tools (lsof/ss/nc), so it behaves the
-    # same on macOS and Linux. The connect succeeds only if something is listening.
-    ! (: </dev/tcp/127.0.0.1/"$1") 2>/dev/null
+    # /dev/tcp is a bash feature, not a file: the connect succeeds only if something is listening.
+    ! (: </dev/tcp/127.0.0.1/"$1") 2>/dev/null && ! (: </dev/tcp/::1/"$1") 2>/dev/null
 }
 
 find_available_port() {
@@ -39,7 +38,7 @@ export PORT
 # Update MCP config with actual port
 if [ -f ".mcp.json" ]; then
     # Update the tidewave URL with the actual port
-    # -i.bak works on both BSD (macOS) and GNU (Linux) sed
+    # BSD and GNU sed only agree on -i with a suffix attached
     sed -i.bak "s|http://localhost:[0-9]*/tidewave/mcp|http://localhost:$PORT/tidewave/mcp|" .mcp.json
     rm -f .mcp.json.bak
     echo "==> Updated MCP config with port $PORT"
