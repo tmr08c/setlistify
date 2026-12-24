@@ -1,8 +1,12 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../css";
+@source "../js";
+@source "../../lib/setlistify_web";
 
 @plugin "../vendor/heroicons";
 
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
+@custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);
 
 /* This file is for your main application CSS */
 
