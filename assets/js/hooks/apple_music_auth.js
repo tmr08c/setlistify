@@ -27,6 +27,9 @@ export const AppleMusicAuth = {
         })
         const userToken = await music.authorize()
         const storefront = music.storefrontId
+        if (!userToken || !storefront) {
+          throw new Error("Apple Music returned no user token or storefront")
+        }
         this.pushEvent("apple_music_authorized", { user_token: userToken, storefront })
       } catch (error) {
         btn.disabled = false
