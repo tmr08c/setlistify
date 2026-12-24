@@ -65,6 +65,27 @@ defmodule Setlistify.PromEx.RemoteWriteTest do
     assert_received {:pushed, _request}
   end
 
+  test "retries a refused push with the same metrics" do
+    log =
+      capture_log(fn ->
+        start_remote_write(response: Req.Response.new(status: 429))
+        assert_receive {:pushed, %{body: body}}, 1_000
+        assert_receive {:pushed, %{body: ^body}}, 1_000
+      end)
+
+    assert log =~ "retry: got response with status 429"
+  end
+
+  test "doesn't retry on shutdown" do
+    capture_log(fn ->
+      start_remote_write(interval: to_timeout(hour: 1), response: Req.Response.new(status: 429))
+      stop_supervised!(RemoteWrite)
+    end)
+
+    assert_received {:pushed, _request}
+    refute_received {:pushed, _request}
+  end
+
   test "logs a rejected push and keeps pushing" do
     log =
       capture_log(fn ->
@@ -89,7 +110,7 @@ defmodule Setlistify.PromEx.RemoteWriteTest do
       name: :"#{__MODULE__}#{System.unique_integer()}",
       interval: 20,
       labels: %{"job" => "setlistify"},
-      request: [url: "https://prometheus.test/push", adapter: adapter, auth: {:basic, "user:key"}]
+      request: [url: "https://prometheus.test/push", adapter: adapter, auth: {:basic, "user:key"}, retry_delay: 0]
     ]
 
     start_supervised!({RemoteWrite, Keyword.merge(defaults, opts)})

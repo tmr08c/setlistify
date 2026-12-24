@@ -33,33 +33,35 @@ defmodule Setlistify.PromEx.RemoteWrite do
   @impl true
   def handle_info(:push, state) do
     schedule_push(state)
-    push(state)
+    # Grafana Cloud sometimes refuses a push with a 429, and `Req` doesn't retry POSTs by default
+    push(state, :transient)
     {:noreply, state, :hibernate}
   end
 
   def handle_info(_message, state), do: {:noreply, state}
 
+  # Retrying here could use up the few seconds Fly allows for shutdown
   @impl true
-  def terminate(_reason, state), do: push(state)
+  def terminate(_reason, state), do: push(state, false)
 
   defp schedule_push(state), do: Process.send_after(self(), :push, state.interval)
 
-  defp push(state) do
+  defp push(state, retry) do
     with metrics when is_binary(metrics) <- PromEx.get_metrics(Setlistify.PromEx) do
       metrics
       |> encode(state.labels, System.system_time(:millisecond))
-      |> post(state.request)
+      |> post(state.request, retry)
     end
   end
 
-  defp post(body, request) do
+  defp post(body, request, retry) do
     headers = [
       content_type: "application/x-protobuf",
       content_encoding: "snappy",
       x_prometheus_remote_write_version: "0.1.0"
     ]
 
-    case Req.post(request, body: body, headers: headers) do
+    case Req.post(request, body: body, headers: headers, retry: retry) do
       {:ok, %{status: status}} when status in 200..299 -> :ok
       {:ok, response} -> Logger.warning("Metrics push failed: #{response.status} #{inspect(response.body)}")
       {:error, reason} -> Logger.warning("Metrics push failed: #{inspect(reason)}")
