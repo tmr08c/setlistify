@@ -13,8 +13,12 @@ defmodule Setlistify.MusicService.API do
 
   @type user_session :: Spotify.UserSession.t() | AppleMusic.UserSession.t()
 
+  # Errors are either a bare atom or a tagged 2-tuple; Tidal uses the tuple
+  # form to surface rate limiting as `{:error, {:rate_limited, retry_after}}`.
+  @type error :: {:error, atom() | {atom(), term()}}
+
   @callback search_for_track(user_session(), String.t(), String.t(), String.t() | nil) ::
-              nil | %{track_id: String.t()} | {:error, atom()}
+              nil | %{track_id: String.t()} | error()
 
   @typedoc """
   - `:tracks_addition_failed` - the playlist exists but is empty
@@ -25,7 +29,7 @@ defmodule Setlistify.MusicService.API do
   @type create_playlist_error :: :tracks_addition_failed | :playlist_unconfirmed | atom()
 
   @callback create_playlist(user_session(), String.t(), String.t(), [String.t()]) ::
-              {:ok, %{id: String.t(), external_url: String.t()}} | {:error, create_playlist_error()}
+              {:ok, %{id: String.t(), external_url: String.t()}} | {:error, create_playlist_error()} | error()
 
   defp impl(%Spotify.UserSession{}) do
     OpenTelemetry.Tracer.set_attribute("peer.service", "spotify")
