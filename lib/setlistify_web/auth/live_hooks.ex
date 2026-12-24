@@ -107,6 +107,10 @@ defmodule SetlistifyWeb.Auth.LiveHooks do
      |> Phoenix.Component.assign(:apple_music_storefront, storefront)}
   end
 
+  defp handle_apple_music_authorized("apple_music_authorized", _params, socket) do
+    handle_apple_music_auth_failed("apple_music_auth_failed", %{}, socket)
+  end
+
   defp handle_apple_music_authorized(_event, _params, socket), do: {:cont, socket}
 
   defp handle_apple_music_auth_failed("apple_music_auth_failed", _params, socket) do

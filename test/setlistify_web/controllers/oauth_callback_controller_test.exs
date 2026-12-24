@@ -99,6 +99,59 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
       # this part of the flow works.
     end
 
+    test "signing in again replaces the running session's tokens", %{test_user: test_user} do
+      complete_spotify_callback(test_user, "first")
+      conn = complete_spotify_callback(test_user, "second")
+
+      assert get_session(conn, :user_id) == test_user
+
+      assert {:ok, "second_refresh_token"} =
+               Phoenix.Token.verify(
+                 SetlistifyWeb.Endpoint,
+                 TokenSalts.spotify_refresh_token(),
+                 get_session(conn, :refresh_token)
+               )
+
+      assert {:ok,
+              %UserSession{
+                access_token: "second_access_token",
+                refresh_token: "second_refresh_token"
+              }} = SessionManager.get_session(test_user)
+    end
+
+    @tag :capture_log
+    test "shows an authentication error when the session cannot be started", %{
+      test_user: test_user
+    } do
+      {:ok, _} = Registry.register(Setlistify.UserSessionRegistry, {:spotify, test_user}, nil)
+
+      conn = complete_spotify_callback(test_user, "test")
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to authenticate with Spotify"
+      assert redirected_to(conn) == "/"
+      refute get_session(conn, :user_id)
+      refute get_session(conn, :refresh_token)
+    end
+
+    defp complete_spotify_callback(user_id, token_prefix) do
+      expect(MockClient, :exchange_code, fn _code, _redirect_uri ->
+        {:ok,
+         %UserSession{
+           access_token: "#{token_prefix}_access_token",
+           refresh_token: "#{token_prefix}_refresh_token",
+           expires_at: System.system_time(:second) + 3600,
+           user_id: user_id,
+           username: user_id
+         }}
+      end)
+
+      build_conn()
+      |> init_test_session(%{})
+      |> put_session(:oauth_state, "test_state")
+      |> fetch_flash()
+      |> get(~p"/oauth/callbacks/spotify?code=test_code&state=test_state")
+    end
+
     test "sign out stops session process and clears refresh token from session", %{
       conn: conn,
       test_user: test_user
@@ -301,6 +354,87 @@ defmodule SetlistifyWeb.OAuthCallbackControllerTest do
 
       assert conn.status == 302
       assert redirected_to(conn) =~ "/playlists"
+    end
+  end
+
+  describe "redirect_to after sign-in" do
+    @unsafe [
+      "https://evil.example/phish",
+      "//evil.example/phish",
+      "///evil.example/phish",
+      "/\\evil.example/phish",
+      "/\t/evil.example/phish",
+      "http://www.example.com@evil.example/phish",
+      "http://www.example.com//evil.example/phish",
+      "http://www.example.com.evil.example/phish",
+      "/%09/evil.example/phish",
+      "/setlists?query=a/%09b",
+      "/" <> String.duplicate("a", 5000),
+      "javascript:alert(1)",
+      "javascript://www.example.com/%0aalert(1)",
+      "evil.example/phish",
+      ["https://evil.example/phish"],
+      %{"a" => "https://evil.example/phish"}
+    ]
+
+    @safe [
+      {"http://www.example.com/setlists?query=radiohead&page=2", "/setlists?query=radiohead&page=2"},
+      {"http://www.example.com", "/"},
+      {"https://www.example.com/setlist/12345", "/setlist/12345"},
+      {"/setlist/12345?a=b", "/setlist/12345?a=b"},
+      {"/", "/"},
+      {"", "/"}
+    ]
+
+    test "ignores unsafe locations for Spotify", %{conn: conn} do
+      for redirect_to <- @unsafe do
+        assert {redirect_to, sign_in_with_spotify(conn, redirect_to)} == {redirect_to, "/"}
+      end
+    end
+
+    test "ignores unsafe locations for Apple Music", %{conn: conn} do
+      for redirect_to <- @unsafe do
+        assert {redirect_to, sign_in_with_apple_music(conn, redirect_to)} == {redirect_to, "/"}
+      end
+    end
+
+    test "returns to same-origin locations", %{conn: conn} do
+      for {redirect_to, expected} <- @safe do
+        assert {redirect_to, sign_in_with_spotify(conn, redirect_to)} == {redirect_to, expected}
+        assert {redirect_to, sign_in_with_apple_music(conn, redirect_to)} == {redirect_to, expected}
+      end
+    end
+
+    defp sign_in_with_spotify(conn, redirect_to) do
+      user_id = "user_#{System.unique_integer([:positive])}"
+
+      expect(MockClient, :exchange_code, fn "test_code", _redirect_uri ->
+        {:ok,
+         %UserSession{
+           access_token: "access",
+           refresh_token: "refresh",
+           expires_at: System.system_time(:second) + 3600,
+           user_id: user_id,
+           username: user_id
+         }}
+      end)
+
+      conn = get(conn, "/signin/spotify", %{"redirect_to" => redirect_to})
+      state = get_session(conn, :oauth_state)
+
+      conn
+      |> get("/oauth/callbacks/spotify", %{"code" => "test_code", "state" => state})
+      |> redirected_to()
+    end
+
+    defp sign_in_with_apple_music(conn, redirect_to) do
+      conn
+      |> post("/oauth/callbacks/apple_music", %{
+        "user_token" => "token",
+        "storefront" => "us",
+        "redirect_to" => redirect_to
+      })
+      |> redirected_to()
     end
   end
 end
