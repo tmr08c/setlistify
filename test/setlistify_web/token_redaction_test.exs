@@ -109,7 +109,7 @@ defmodule SetlistifyWeb.TokenRedactionTest do
           user_token: "FAKE-COOKIE-APPLE"
         )
 
-      log = crash_log(fn -> live(conn, ~p"/playlists?provider=spotify&url=x") end)
+      log = crash_log(fn -> live(conn, ~p"/playlists?provider=spotify&url=https://open.spotify.com/playlist/1") end)
 
       assert log =~ "mount failed"
       assert log =~ user_id

@@ -8,7 +8,7 @@ defmodule SetlistifyWeb.Playlists.ShowLive do
     {:ok, assign(socket, error: nil, playlist_href: nil, provider: nil, embed_html: nil)}
   end
 
-  def handle_params(%{"provider" => "spotify", "url" => url}, _uri, socket) do
+  def handle_params(%{"provider" => "spotify", "url" => "https://open.spotify.com/" <> _ = url}, _uri, socket) do
     case MusicService.API.get_embed("spotify", url) do
       {:ok, embed_html} ->
         {:noreply,
@@ -27,6 +27,10 @@ defmodule SetlistifyWeb.Playlists.ShowLive do
            provider: "spotify"
          )}
     end
+  end
+
+  def handle_params(%{"provider" => "spotify", "url" => _url}, _uri, socket) do
+    {:noreply, assign(socket, :error, "This isn't a Spotify link")}
   end
 
   def handle_params(%{"provider" => "apple_music", "url" => _url}, _uri, socket) do

@@ -83,15 +83,30 @@ defmodule SetlistifyWeb.Playlists.ShowLiveTest do
       assert html =~ "Failed to load Spotify embed"
     end
 
-    test "handles URL encoding properly", %{conn: conn} do
-      encoded_url = "https%3A%2F%2Fopen.spotify.com%2Fplaylist%2F123%3Fsi%3Dabc%26ref%3Dshare"
+    test "keeps the query string in the playlist link", %{conn: conn} do
+      playlist_url = "https://open.spotify.com/playlist/123?si=abc&ref=share"
       html = "<iframe src='spotify:embed:123'></iframe>"
 
-      expect(SpotifyMock, :get_embed, 2, fn ^encoded_url -> {:ok, html} end)
+      expect(SpotifyMock, :get_embed, 2, fn ^playlist_url -> {:ok, html} end)
 
-      {:ok, view, _html} = live(conn, ~p"/playlists?provider=spotify&url=#{encoded_url}")
+      {:ok, view, _html} = live(conn, ~p"/playlists?provider=spotify&url=#{playlist_url}")
 
-      assert view |> element("iframe[src='spotify:embed:123']") |> has_element?()
+      assert has_element?(view, "a[href='#{playlist_url}']", "Open Playlist")
+    end
+
+    for url <- [
+          "https://evil.example/playlist/123",
+          "https://open.spotify.com.evil.example/playlist/123",
+          "https://open.spotify.com@evil.example/playlist/123",
+          "javascript:alert(1)"
+        ] do
+      test "does not link to #{url}", %{conn: conn} do
+        {:ok, view, html} = live(conn, ~p"/playlists?provider=spotify&url=#{unquote(url)}")
+
+        assert html =~ "This isn&#39;t a Spotify link"
+        refute html =~ "Playlist Created!"
+        refute has_element?(view, "a", "Open Playlist")
+      end
     end
   end
 
