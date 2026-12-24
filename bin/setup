@@ -12,7 +12,8 @@ mix setup
 
 echo ""
 echo "==> Checking for Tidewave…"
-if command -v tidewave &>/dev/null || [ -d "/Applications/Tidewave.app" ]; then
+TIDEWAVE_BIN="$HOME/.local/bin/tidewave"
+if command -v tidewave &>/dev/null || [ -d "/Applications/Tidewave.app" ] || [ -x "$TIDEWAVE_BIN" ]; then
   echo "    Tidewave is installed."
 elif [ "$(uname -s)" = "Darwin" ]; then
   echo "    Tidewave not found — downloading…"
@@ -37,7 +38,32 @@ elif [ "$(uname -s)" = "Darwin" ]; then
 
   echo "    Tidewave installed!"
   echo "    Open Tidewave and connect to Claude Code via: Settings → Providers → Claude Code → Connect"
+elif [ "$(uname -s)" = "Linux" ]; then
+  echo "    Tidewave not found — downloading…"
+
+  case "$(uname -m)" in
+    x86_64)  TIDEWAVE_ARCH="amd64" ;;
+    aarch64) TIDEWAVE_ARCH="aarch64" ;;
+    *)       TIDEWAVE_ARCH="" ;;
+  esac
+
+  if [ -z "$TIDEWAVE_ARCH" ]; then
+    echo "    Unsupported architecture $(uname -m). Visit https://tidewave.ai to download."
+  else
+    mkdir -p "$(dirname "$TIDEWAVE_BIN")"
+    if curl -fL --progress-bar \
+      "https://github.com/tidewave-ai/tidewave_app/releases/latest/download/tidewave-app-$TIDEWAVE_ARCH.AppImage" \
+      -o "$TIDEWAVE_BIN.part"; then
+      chmod +x "$TIDEWAVE_BIN.part"
+      mv "$TIDEWAVE_BIN.part" "$TIDEWAVE_BIN"
+      echo "    Tidewave installed to $TIDEWAVE_BIN (make sure ~/.local/bin is on your PATH)."
+      echo "    AppImages need FUSE 2 (Arch: sudo pacman -S fuse2)."
+    else
+      rm -f "$TIDEWAVE_BIN.part"
+      echo "    Tidewave download failed. Visit https://tidewave.ai to download."
+    fi
+  fi
 else
-  echo "    Tidewave auto-install is only supported on macOS."
+  echo "    Tidewave auto-install is only supported on macOS and Linux."
   echo "    Visit https://tidewave.ai to download for your platform."
 fi
