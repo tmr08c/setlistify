@@ -136,7 +136,7 @@ Use `grafana-cloud` to check production health, memory trends, traffic, and erro
 | Traces (Tempo) | `grafanacloud-traces` | `service.name="setlistify"` |
 
 **Production notes:**
-- `setlistify` runs on Fly.io (`iad`, 512 MB) with auto-stop when idle — sparse points and short uptime are normal; use `*_over_time(...[7d])` for trends.
+- `setlistify` runs on Fly.io (`iad`, 256 MB plus 256 MB swap) with auto-stop when idle — sparse points and short uptime are normal; use `*_over_time(...[7d])` for trends.
 - Boot-time `503` logs from `PromEx.DashboardUploader` / `PromEx.LifecycleAnnotator` are Grafana Cloud free-tier wakeups, not app errors.
 - See `docs/grafana-cloud-setup-working.md` for remote env var and OTLP/Loki setup details.
 
