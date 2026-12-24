@@ -15,8 +15,6 @@ defmodule Setlistify.Cache do
       rate tracking in traces
   """
 
-  require OpenTelemetry.Tracer
-
   @doc """
   Fetches a value from `cache` by `key`, calling `fetch_fn` on a miss.
 

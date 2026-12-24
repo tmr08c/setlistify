@@ -16,11 +16,16 @@ defmodule Setlistify.MusicService.API do
   @callback search_for_track(user_session(), String.t(), String.t(), String.t() | nil) ::
               nil | %{track_id: String.t()} | {:error, atom()}
 
-  @callback create_playlist(user_session(), String.t(), String.t()) ::
-              {:ok, %{id: String.t(), external_url: String.t()}} | {:error, atom()}
+  @typedoc """
+  - `:tracks_addition_failed` - the playlist exists but is empty
+  - `:playlist_unconfirmed` - the playlist may exist, because the service's reply was lost or unreadable
 
-  @callback add_tracks_to_playlist(user_session(), String.t(), [String.t()]) ::
-              {:ok, atom()} | {:error, atom()}
+  With any other reason, no playlist was created.
+  """
+  @type create_playlist_error :: :tracks_addition_failed | :playlist_unconfirmed | atom()
+
+  @callback create_playlist(user_session(), String.t(), String.t(), [String.t()]) ::
+              {:ok, %{id: String.t(), external_url: String.t()}} | {:error, create_playlist_error()}
 
   defp impl(%Spotify.UserSession{}) do
     OpenTelemetry.Tracer.set_attribute("peer.service", "spotify")
@@ -57,28 +62,16 @@ defmodule Setlistify.MusicService.API do
   defp search_outcome({:error, _}), do: "error"
   defp search_outcome(_), do: "unknown"
 
-  def create_playlist(user_session, name, description) do
+  def create_playlist(user_session, name, description, track_ids) do
     OpenTelemetry.Tracer.with_span "Setlistify.MusicService.API.create_playlist" do
       OpenTelemetry.Tracer.set_attributes([
         {"user.id", user_session.user_id},
         {"enduser.id", user_session.user_id},
-        {"playlist.name", name}
+        {"playlist.name", name},
+        {"tracks.count", length(track_ids)}
       ])
 
-      impl(user_session).create_playlist(user_session, name, description)
-    end
-  end
-
-  def add_tracks_to_playlist(user_session, playlist_id, tracks) do
-    OpenTelemetry.Tracer.with_span "Setlistify.MusicService.API.add_tracks_to_playlist" do
-      OpenTelemetry.Tracer.set_attributes([
-        {"user.id", user_session.user_id},
-        {"enduser.id", user_session.user_id},
-        {"playlist.id", playlist_id},
-        {"tracks.count", length(tracks)}
-      ])
-
-      impl(user_session).add_tracks_to_playlist(user_session, playlist_id, tracks)
+      impl(user_session).create_playlist(user_session, name, description, track_ids)
     end
   end
 

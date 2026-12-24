@@ -37,7 +37,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
     OAuth->>API: Exchange code for tokens
     API->>OAuth: Return tokens & user data
     OAuth->>OAuth: Create UserSession struct
-    OAuth->>SS: Start session manager process
+    OAuth->>SS: Replace any running session manager process
     SS->>SM: Create new SessionManager
     OAuth->>Auth: auth_user(conn, user_id)
     Auth->>Browser: Set session cookies
@@ -48,7 +48,7 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   ## Security Considerations
 
   - State parameter prevents CSRF attacks by ensuring the callback matches the original request
-  - Tokens are encrypted before storing in session cookies
+  - Tokens are signed, and the session cookie holding them is encrypted
   - Refresh tokens are never exposed to the client
   - SessionManager handles automatic token refresh
   """
@@ -61,28 +61,28 @@ defmodule SetlistifyWeb.OAuthCallbackController do
   alias SetlistifyWeb.UserAuth
 
   def new(conn, %{"provider" => "spotify", "code" => code, "state" => state}) do
+    OpenTelemetry.Tracer.set_attribute(:"url.query", "[FILTERED]")
+
     if state == get_session(conn, :oauth_state) do
       # Exchange authorization code for access and refresh tokens
       redirect_uri = url(~p"/oauth/callbacks/spotify")
 
-      case Spotify.API.exchange_code(code, redirect_uri) do
-        {:ok, user_session} ->
-          # Create encrypted token for session storage
-          encrypted_refresh_token =
-            Phoenix.Token.sign(
-              SetlistifyWeb.Endpoint,
-              TokenSalts.spotify_refresh_token(),
-              user_session.refresh_token
-            )
+      with {:ok, user_session} <- Spotify.API.exchange_code(code, redirect_uri),
+           {:ok, _pid} <-
+             Spotify.SessionSupervisor.replace_user_token(user_session.user_id, user_session) do
+        encrypted_refresh_token =
+          Phoenix.Token.sign(
+            SetlistifyWeb.Endpoint,
+            TokenSalts.spotify_refresh_token(),
+            user_session.refresh_token
+          )
 
-          Spotify.SessionSupervisor.start_user_token(user_session.user_id, user_session)
-
-          conn
-          |> put_session(:auth_provider, "spotify")
-          |> put_session(:refresh_token, encrypted_refresh_token)
-          |> put_session(:user_id, user_session.user_id)
-          |> UserAuth.auth_user(user_session.user_id)
-
+        conn
+        |> put_session(:auth_provider, "spotify")
+        |> put_session(:refresh_token, encrypted_refresh_token)
+        |> put_session(:user_id, user_session.user_id)
+        |> UserAuth.auth_user(user_session.user_id)
+      else
         {:error, _reason} ->
           conn
           |> put_flash(:error, "Failed to authenticate with Spotify. Please try again.")
@@ -140,7 +140,10 @@ defmodule SetlistifyWeb.OAuthCallbackController do
     |> redirect(external: uri)
   end
 
-  defp maybe_put_redirect_to(conn, %{"redirect_to" => to}) when to != "" do
+  # The session is stored in a cookie, which can hold at most 4096 bytes
+  @max_redirect_to_bytes 2048
+  defp maybe_put_redirect_to(conn, %{"redirect_to" => to})
+       when is_binary(to) and to != "" and byte_size(to) <= @max_redirect_to_bytes do
     put_session(conn, :redirect_to, to)
   end
 

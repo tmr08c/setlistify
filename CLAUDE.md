@@ -107,6 +107,39 @@ When the server is running, Tidewave MCP tools are available. Prefer them over s
 
 If Tidewave tools are unavailable (server not running), fall back to static tools normally.
 
+## Grafana MCP (Local & Cloud)
+
+Two Grafana MCP servers are available — choose based on whether you are debugging locally or checking production:
+
+### Local Development (`grafana-local` → `http://localhost:3000`)
+
+Use `grafana-local` during development to inspect traces, logs, and PromEx metrics emitted by your local app.
+
+- **Start the local stack**: `bin/otel-lgtm start` (runs `grafana/otel-lgtm` in Docker: Grafana `:3000`, OTLP `:4317`/`:4318`, Loki `:3100`, Prometheus `:9090`).
+- **Start the app**: `bin/server` automatically assigns Phoenix (`4000+`) and PromEx (`9568+`) ports and registers the worktree target with local Prometheus. Run `bin/list-instances` to see active instances and ports.
+- **How local vs. cloud is chosen** (`config/runtime.exs`): leaving `GRAFANA_CLOUD_API_KEY` unset in `.env` routes OTLP traces, Loki logs, and PromEx dashboards/metrics to `localhost`.
+- **Local query filters**:
+  - Prometheus: `setlistify_prom_ex_*`
+  - Loki: `{application="setlistify", environment="development"}` (no `fly_app` label locally)
+  - Tempo: `service.name="setlistify"`
+- If `grafana-local` returns `connection refused` on `:3000`, the container isn't running — start it with `bin/otel-lgtm start`.
+
+### Production / Remote (`grafana-cloud` → `https://setlistify.grafana.net`)
+
+Use `grafana-cloud` to check production health, memory trends, traffic, and errors. This Grafana Cloud instance is shared with other services (`fil`, `fil-db`), so **always scope queries to `setlistify`**:
+
+| Signal | Datasource (`uid`) | Filter / Prefix |
+|--------|--------------------|-----------------|
+| BEAM / Phoenix / LiveView (PromEx) | `grafanacloud-prom` (default) | `setlistify_prom_ex_*`, `job="setlistify"` |
+| Fly VM & edge HTTP | `fly-prometheus` (`aenor3ops622od`) | `app="setlistify"` |
+| Logs (Loki) | `grafanacloud-logs` | `{fly_app="setlistify"}` |
+| Traces (Tempo) | `grafanacloud-traces` | `service.name="setlistify"` |
+
+**Production notes:**
+- `setlistify` runs on Fly.io (`iad`, 512 MB) with auto-stop when idle — sparse points and short uptime are normal; use `*_over_time(...[7d])` for trends.
+- Boot-time `503` logs from `PromEx.DashboardUploader` / `PromEx.LifecycleAnnotator` are Grafana Cloud free-tier wakeups, not app errors.
+- See `docs/grafana-cloud-setup-working.md` for remote env var and OTLP/Loki setup details.
+
 ## Commit Messages
 
 This project uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Use the appropriate type prefix:
