@@ -1,40 +1,31 @@
 defmodule Setlistify.PromEx.Plugins.AppleMusic do
   @moduledoc """
-  PromEx plugin for Apple Music developer token health.
+  Metrics for signing the Apple Music developer token.
 
-  Surfaces metrics derived from the `[:setlistify, :apple_music, :developer_token, :attempt]`
-  event emitted by `Setlistify.AppleMusic.DeveloperTokenManager`:
-
-  - Counter of attempts tagged by `phase` (`:generate | :refresh | :regenerate | :retry`)
-    and `outcome` (`:ok | :error`)
-  - Gauge that reflects the most recent attempt's health (`1` healthy, `0` degraded)
-    so Grafana can alert on sustained degradation
+  The gauge only says whether we could sign a token. Apple can still refuse it, for example
+  when the key ID is wrong. Every 401 from Apple makes us sign again, so a rising
+  `phase="regenerate"` counter is the sign of that.
   """
 
   use PromEx.Plugin
 
   @event [:setlistify, :apple_music, :developer_token, :attempt]
-  @metric_prefix [:setlistify, :apple_music, :developer_token]
 
   @impl true
-  def event_metrics(_opts) do
-    Event.build(
-      :setlistify_apple_music_developer_token_event_metrics,
-      [
-        counter(
-          @metric_prefix ++ [:attempt, :total],
-          event_name: @event,
-          measurement: :count,
-          description: "Total Apple Music developer token attempts by phase and outcome.",
-          tags: [:phase, :outcome]
-        ),
-        last_value(
-          @metric_prefix ++ [:healthy, :status],
-          event_name: @event,
-          measurement: :healthy,
-          description: "1 when the most recent token attempt succeeded, 0 when it failed."
-        )
-      ]
-    )
+  def event_metrics(opts) do
+    prefix = PromEx.metric_prefix(Keyword.fetch!(opts, :otp_app), :apple_music) ++ [:developer_token]
+
+    Event.build(:setlistify_apple_music_developer_token_event_metrics, [
+      counter(prefix ++ [:attempt, :total],
+        event_name: @event,
+        description: "Attempts to sign the Apple Music developer token.",
+        tags: [:phase, :outcome]
+      ),
+      last_value(prefix ++ [:signing, :healthy],
+        event_name: @event,
+        measurement: :healthy,
+        description: "1 when the last attempt to sign the Apple Music developer token worked, 0 when it failed."
+      )
+    ])
   end
 end
