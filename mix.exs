@@ -11,6 +11,10 @@ defmodule Setlistify.MixProject do
       listeners: [Phoenix.CodeReloader],
       aliases: aliases(),
       deps: deps(),
+      # The exporter must start before OpenTelemetry, or its connection can fail and traces are lost
+      releases: [
+        setlistify: [applications: [opentelemetry_exporter: :permanent, opentelemetry: :temporary]]
+      ],
       dialyzer: [
         plt_file: {:no_warn, "priv/plts/dialyzer.plt"}
       ],
