@@ -141,11 +141,7 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
                               />
                           <% end %>
                         <% end %>
-                        <span class={[
-                          Scope.authenticated?(@current_scope) && song_result == {:ok, nil} &&
-                            "text-gray-500",
-                          "inline"
-                        ]}>
+                        <span class={["inline", song_result == {:ok, nil} && "text-gray-500"]}>
                           {song.title}
                         </span>
                       </span>
