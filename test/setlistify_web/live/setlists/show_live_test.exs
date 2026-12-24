@@ -339,7 +339,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
 
   # The search runs in a cache process, so wait for the LiveView's own task instead
   defp release_search(view, key, search_pid, result) do
-    {_ref, task, _kind} = :sys.get_state(view.pid).socket.private.live_async[[key]]
+    {_ref, task, _kind} = :sys.get_state(view.pid).socket.private.live_async[key]
     ref = Process.monitor(task)
     send(search_pid, {:release, result})
     assert_receive {:DOWN, ^ref, :process, ^task, _reason}
@@ -358,12 +358,12 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     assert has_element?(view, "#create-playlist[disabled]", "Searching for songs...")
     assert has_element?(view, "#create-playlist .hero-arrow-path.animate-spin")
 
-    release_search(view, :song_1_1, third, %{track_id: "spotify:track:3"})
+    release_search(view, {1, 1}, third, %{track_id: "spotify:track:3"})
 
     assert has_element?(view, "#set-1 li:nth-child(2) [aria-label='found matching song']")
     assert has_element?(view, "#create-playlist[disabled]")
 
-    release_search(view, :song_0_0, first, %{track_id: "spotify:track:1"})
+    release_search(view, {0, 0}, first, %{track_id: "spotify:track:1"})
 
     assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='found matching song']")
     assert has_element?(view, "#create-playlist[disabled]")
@@ -383,7 +383,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     {:ok, view, _html} = live(conn, path)
     found = held_search("found")
     held_search("stuck")
-    release_search(view, :song_0_0, found, %{track_id: "spotify:track:1"})
+    release_search(view, {0, 0}, found, %{track_id: "spotify:track:1"})
 
     send(view.pid, :stop_searches)
 
@@ -406,7 +406,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     {:ok, view, _html} = live(conn, path)
     first = held_search("first")
     second = held_search("second")
-    release_search(view, :song_0_0, first, %{track_id: "spotify:track:1"})
+    release_search(view, {0, 0}, first, %{track_id: "spotify:track:1"})
 
     render_click(view, "create_playlist")
 
@@ -417,6 +417,27 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
 
     expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, _name, _description, tracks ->
       assert tracks == ["spotify:track:1", "spotify:track:2"]
+      {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
+    end)
+
+    assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
+             view |> element("#create-playlist") |> render_click()
+  end
+
+  test "an open page creates its playlist with the refreshed token", %{conn: conn} do
+    {conn, user_session, path} = log_in_spotify_user_viewing(conn, ["found"])
+    expect(Spotify.API.MockClient, :search_for_track, fn _, _, _, _ -> %{track_id: "spotify:track:1"} end)
+
+    {:ok, view, _html} = live(conn, path)
+    render_async(view)
+
+    expect(Spotify.API.MockClient, :refresh_token, fn "refresh_token" ->
+      {:ok, %{access_token: "new_token", refresh_token: "new_refresh_token", expires_in: 3600}}
+    end)
+
+    {:ok, refreshed_session} = SessionManager.refresh_session(user_session.user_id)
+
+    expect(Spotify.API.MockClient, :create_playlist, fn ^refreshed_session, _name, _description, _tracks ->
       {:ok, %{id: "playlist_id", external_url: "https://open.spotify.com/playlist/1"}}
     end)
 

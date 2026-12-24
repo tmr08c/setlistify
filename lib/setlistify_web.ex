@@ -40,8 +40,7 @@ defmodule SetlistifyWeb do
   def controller do
     quote do
       use Phoenix.Controller,
-        formats: [:html, :json],
-        layouts: [html: SetlistifyWeb.Layouts]
+        formats: [:html, :json]
 
       import Plug.Conn
       import SetlistifyWeb.Gettext

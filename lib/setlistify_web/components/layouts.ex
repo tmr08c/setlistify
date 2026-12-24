@@ -16,10 +16,10 @@ defmodule SetlistifyWeb.Layouts do
 
   attr :flash, :map, required: true
   attr :current_scope, Scope, required: true
-  attr :redirect_to, :string, default: nil
-  attr :apple_music_trigger, :boolean, default: false
-  attr :apple_music_user_token, :string, default: nil
-  attr :apple_music_storefront, :string, default: nil
+  attr :redirect_to, :string, required: true
+  attr :apple_music_trigger, :boolean, required: true
+  attr :apple_music_user_token, :string, required: true
+  attr :apple_music_storefront, :string, required: true
 
   slot :inner_block, required: true
 
