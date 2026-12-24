@@ -134,7 +134,7 @@ defmodule Setlistify.LokiLogger do
     unix_nano = :nanosecond |> System.system_time() |> to_string()
 
     # Format the log message
-    message = IO.iodata_to_binary(msg)
+    message = msg |> Logger.Formatter.prune() |> IO.chardata_to_string()
 
     # Build labels including metadata that should be indexed
     labels =
