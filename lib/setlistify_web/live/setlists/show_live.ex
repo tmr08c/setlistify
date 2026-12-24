@@ -2,7 +2,6 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
   @moduledoc false
   use SetlistifyWeb, :live_view
 
-  alias Phoenix.LiveView.AsyncResult
   alias Setlistify.AppleMusic
   alias Setlistify.MusicService
   alias Setlistify.Scope
@@ -26,7 +25,8 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
             venue_name: setlist.venue.name,
             venue_location: setlist.venue.location,
             date: setlist.date,
-            redirect_to: "/setlist/#{id}"
+            redirect_to: "/setlist/#{id}",
+            song_results: %{}
           )
 
         socket = maybe_start_song_searches(socket, setlist, current_scope)
@@ -45,6 +45,10 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
          |> put_flash(:error, "Failed to load setlist. Please try again.")
          |> push_navigate(to: ~p"/")}
     end
+  end
+
+  def handle_async({_set_index, _song_index} = key, result, socket) do
+    {:noreply, assign(socket, :song_results, Map.put(socket.assigns.song_results, key, song_result(result)))}
   end
 
   def handle_event("create_playlist", _params, socket) do
@@ -66,7 +70,7 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
     socket =
       socket.assigns.sets
       |> songs_with_keys()
-      |> Enum.reduce(socket, fn {key, _, _, _}, socket -> cancel_async(socket, socket.assigns[key]) end)
+      |> Enum.reduce(socket, fn {key, _song}, socket -> cancel_async(socket, key) end)
 
     {:noreply, socket}
   end
@@ -102,14 +106,12 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
 
                 <ol class="list-decimal list-inside space-y-2 ml-6">
                   <%= for {song, song_index} <- Enum.with_index(set.songs) do %>
-                    <% set_index = Enum.find_index(@sets, &(&1 == set))
-                    async_key = String.to_atom("song_#{set_index}_#{song_index}")
-                    async_result = Map.get(assigns, async_key) %>
+                    <% song_result = Map.get(@song_results, {set_index, song_index}) %>
                     <li>
                       <span class="inline-flex items-center gap-2">
-                        <%= if Scope.authenticated?(@current_scope) && async_result do %>
-                          <.async_result :let={result} assign={async_result}>
-                            <:loading>
+                        <%= if Scope.authenticated?(@current_scope) do %>
+                          <%= case song_result do %>
+                            <% nil -> %>
                               <.icon
                                 name="hero-arrow-path-mini"
                                 id={"loading-spinner-#{set_index}-#{song_index}"}
@@ -119,34 +121,27 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
                                 phx-update="ignore"
                                 data-delay="250"
                               />
-                            </:loading>
-                            <:failed :let={_failure}>
-                              <.icon
-                                name="hero-exclamation-triangle-mini"
-                                class="h-4 w-4 text-amber-500"
-                                aria-label="search failed"
-                              />
-                            </:failed>
-                            <%= if result[:track_info] do %>
-                              <.icon
-                                name="hero-check-mini"
-                                class="h-4 w-4 text-emerald-500"
-                                aria-label="found matching song"
-                              />
-                            <% else %>
+                            <% {:ok, nil} -> %>
                               <.icon
                                 name="hero-x-mark-mini"
                                 class="h-4 w-4 text-red-500"
                                 aria-label="no matching song found"
                               />
-                            <% end %>
-                          </.async_result>
+                            <% {:ok, _track_info} -> %>
+                              <.icon
+                                name="hero-check-mini"
+                                class="h-4 w-4 text-emerald-500"
+                                aria-label="found matching song"
+                              />
+                            <% {:error, _reason} -> %>
+                              <.icon
+                                name="hero-exclamation-triangle-mini"
+                                class="h-4 w-4 text-amber-500"
+                                aria-label="search failed"
+                              />
+                          <% end %>
                         <% end %>
-                        <span class={[
-                          Scope.authenticated?(@current_scope) && async_result && async_result.ok? &&
-                            !async_result.result[:track_info] && "text-gray-500",
-                          "inline"
-                        ]}>
+                        <span class={["inline", song_result == {:ok, nil} && "text-gray-500"]}>
                           {song.title}
                         </span>
                       </span>
@@ -212,10 +207,10 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
   defp start_song_searches(socket, setlist, user_session) do
     setlist.sets
     |> songs_with_keys()
-    |> Enum.reduce(socket, fn {atom_key, set_index, song_index, song}, acc_socket ->
-      OpentelemetryPhoenixLiveViewProcessPropagator.LiveView.assign_async(
+    |> Enum.reduce(socket, fn {{set_index, song_index} = key, song}, acc_socket ->
+      OpentelemetryPhoenixLiveViewProcessPropagator.LiveView.start_async(
         acc_socket,
-        atom_key,
+        key,
         fn ->
           OpenTelemetry.Tracer.with_span "SetlistifyWeb.Setlists.ShowLive.search_song_async" do
             cover_artist = Map.get(song, :cover_artist)
@@ -229,15 +224,12 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
               {"song.song_index", song_index}
             ])
 
-            result =
-              MusicService.API.search_for_track(
-                user_session,
-                setlist.artist,
-                song.title,
-                cover_artist
-              )
-
-            search_result(atom_key, result)
+            MusicService.API.search_for_track(
+              user_session,
+              setlist.artist,
+              song.title,
+              cover_artist
+            )
           end
         end
       )
@@ -247,18 +239,20 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
   defp songs_with_keys(sets) do
     for {set, set_index} <- Enum.with_index(sets),
         {song, song_index} <- Enum.with_index(set.songs) do
-      {String.to_atom("song_#{set_index}_#{song_index}"), set_index, song_index, song}
+      {{set_index, song_index}, song}
     end
   end
 
   defp searching_songs?(assigns) do
-    assigns.sets
-    |> songs_with_keys()
-    |> Enum.any?(fn {key, _, _, _} -> match?(%AsyncResult{loading: loading} when loading != nil, assigns[key]) end)
+    Scope.authenticated?(assigns.current_scope) &&
+      assigns.sets
+      |> songs_with_keys()
+      |> Enum.any?(fn {key, _song} -> !is_map_key(assigns.song_results, key) end)
   end
 
-  defp search_result(_key, {:error, _} = error), do: error
-  defp search_result(key, track_info), do: {:ok, %{key => %{track_info: track_info}}}
+  defp song_result({:ok, {:error, reason}}), do: {:error, reason}
+  defp song_result({:ok, track_info}), do: {:ok, track_info}
+  defp song_result({:exit, reason}), do: {:error, reason}
 
   defp create_and_populate_playlist(socket, user_session) do
     case collect_track_ids(socket.assigns) do
@@ -295,22 +289,13 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
   defp collect_track_ids(assigns) do
     assigns.sets
     |> songs_with_keys()
-    |> Enum.flat_map(fn {async_key, _, _, _} ->
-      case async_track_id(Map.get(assigns, async_key)) do
-        nil -> []
-        track_id -> [track_id]
+    |> Enum.flat_map(fn {key, _song} ->
+      case assigns.song_results do
+        %{^key => {:ok, %{track_id: track_id}}} -> [track_id]
+        _ -> []
       end
     end)
   end
-
-  defp async_track_id(%AsyncResult{ok?: true, result: result}) do
-    case result[:track_info] do
-      nil -> nil
-      track_info -> track_info.track_id
-    end
-  end
-
-  defp async_track_id(_), do: nil
 
   defp set_name(%{encore: encore}) when is_number(encore), do: "Encore #{encore}"
   defp set_name(%{name: nil}), do: "Unnamed Setlist"
