@@ -8,6 +8,8 @@ defmodule Setlistify.Spotify.SessionSupervisor do
   require Logger
   require OpenTelemetry.Tracer
 
+  @replace_attempts 5
+
   def start_user_token(user_id, tokens_or_session) do
     OpenTelemetry.Tracer.with_span "Setlistify.Spotify.SessionSupervisor.start_user_token" do
       OpenTelemetry.Tracer.set_attributes([
@@ -59,6 +61,49 @@ defmodule Setlistify.Spotify.SessionSupervisor do
           OpenTelemetry.Tracer.set_status(:error, "Failed to start child: #{inspect(reason)}")
           error
       end
+    end
+  end
+
+  @doc """
+  Starts a session process for the user, ending any one already running.
+
+  Use this after a fresh sign-in, whose tokens supersede whatever a running
+  process holds.
+  """
+  def replace_user_token(user_id, session) do
+    OpenTelemetry.Tracer.with_span "Setlistify.Spotify.SessionSupervisor.replace_user_token" do
+      OpenTelemetry.Tracer.set_attributes([
+        {"user.id", user_id},
+        {"enduser.id", user_id},
+        {"supervisor.operation", "replace_child"}
+      ])
+
+      replace_user_token(user_id, session, @replace_attempts)
+    end
+  end
+
+  defp replace_user_token(user_id, session, attempts) do
+    with {:ok, pid} <- SessionManager.lookup(user_id) do
+      DynamicSupervisor.terminate_child(Setlistify.UserSessionSupervisor, pid)
+    end
+
+    case DynamicSupervisor.start_child(
+           Setlistify.UserSessionSupervisor,
+           {SessionManager, {user_id, session}}
+         ) do
+      {:ok, pid} ->
+        Logger.info("User token process replaced", %{user_id: user_id, pid: inspect(pid)})
+        OpenTelemetry.Tracer.set_status(:ok, "")
+        {:ok, pid}
+
+      {:error, {:already_started, _pid}} when attempts > 1 ->
+        replace_user_token(user_id, session, attempts - 1)
+
+      # The reason is left out because it can carry the session's tokens
+      {:error, _reason} ->
+        Logger.error("Failed to replace user token process", %{user_id: user_id})
+        OpenTelemetry.Tracer.set_status(:error, "Failed to replace child")
+        {:error, :start_failed}
     end
   end
 

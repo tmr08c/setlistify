@@ -201,8 +201,8 @@ mock without touching production code.
 
 **Required callbacks** (from `Setlistify.MusicService.API`):
 - `search_for_track/3` — must go through Cachex using the OTel context propagation pattern
-- `create_playlist/3` — delegates directly to `impl()`
-- `add_tracks_to_playlist/3` — delegates directly to `impl()`
+- `create_playlist/4` — delegates directly to `impl()`. Creates the playlist with its songs, in one
+  request if the provider allows it
 
 **Provider-specific callbacks** to add alongside the required ones:
 - OAuth: `exchange_code/2`, `refresh_token/1`, `refresh_to_user_session/1`
@@ -327,13 +327,17 @@ encrypted cookie.
 
 - Guard with `get_session(conn, :auth_provider) == "tidal"` — return `conn` unchanged for
   all other providers
-- Verify the encrypted token with `Phoenix.Token.verify/4` using your `TokenSalts`
+- Verify the signed token with `Phoenix.Token.verify/4` using your `TokenSalts`
   constant (see Step 11)
-- OAuth: on missing session, call `API.refresh_to_user_session/1` with the decrypted
+- OAuth: on missing session, call `API.refresh_to_user_session/1` with the verified
   refresh token, then `SessionSupervisor.start_user_token/2`
-- Long-lived token: on missing session, decrypt the stored user token and call
+- Long-lived token: on missing session, verify the stored user token and call
   `API.build_user_session/2` (or `/3`), then `SessionSupervisor.start_user_token/2`
-- If anything fails (decrypt error, refresh failure), `clear_session/1` and
+- OAuth: sign the user out (`clear_session/1` and `put_flash(:error, ...)`) only when the
+  provider rejects the refresh token. On a temporary failure (provider unreachable or
+  returning a server error), keep the session cookie and only `put_flash(:error, ...)`, so
+  the next page load tries again
+- Long-lived token: if the session can't be restored, `clear_session/1` and
   `put_flash(:error, ...)` before returning
 
 ---
@@ -379,7 +383,7 @@ defp impl({:tidal, _}), do: Tidal.SessionManager
 
 Edit `lib/setlistify/auth/token_salts.ex`.
 
-Add a function that returns the salt string for your provider's encrypted cookie. The salt
+Add a function that returns the salt string for your provider's signed token. The salt
 must be identical at the sign site (controller) and the verify site (plug).
 
 - OAuth: `def tidal_refresh_token, do: "tidal refresh token"`
@@ -437,7 +441,7 @@ Add three function heads:
   the provider's OAuth parameters, store an `:oauth_state` nonce in the session, and
   redirect externally
 - **`new/2`** matching `%{"provider" => "tidal", "code" => code, "state" => state}`:
-  verify the state nonce, call `Tidal.API.exchange_code/2`, encrypt the refresh token with
+  verify the state nonce, call `Tidal.API.exchange_code/2`, sign the refresh token with
   `Phoenix.Token.sign/3` using your salt, call
   `Tidal.SessionSupervisor.start_user_token/2`, write session fields, and call
   `UserAuth.auth_user/2`
@@ -520,7 +524,7 @@ Work through these in order:
 - [ ] `test/test_helper.exs` — mock registration (do this before writing any tests)
 - [ ] `lib/setlistify/application.ex` — Cachex cache (do this before running the app)
 - [ ] `lib/setlistify/tidal/developer_token_manager.ex` — only if provider uses app-level JWTs
-- [ ] `lib/setlistify_web/plugs/restore_tidal_token.ex` — checks `auth_provider == "tidal"`, decrypts cookie, restarts GenServer
+- [ ] `lib/setlistify_web/plugs/restore_tidal_token.ex` — checks `auth_provider == "tidal"`, verifies token, restarts GenServer
 - [ ] `lib/setlistify/music_service/api.ex` — add alias, `@type` union, `impl/1` clause
 - [ ] `lib/setlistify/user_session_manager.ex` — add alias, `@type` unions, two `impl/1` clauses
 - [ ] `lib/setlistify/auth/token_salts.ex` — add salt constant function

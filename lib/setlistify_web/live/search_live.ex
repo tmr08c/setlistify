@@ -152,8 +152,6 @@ defmodule SetlistifyWeb.SearchLive do
 
   defp should_show_pagination?(_), do: false
 
-  defp total_pages(nil), do: 1
-
   defp total_pages(%{total: total, items_per_page: items_per_page}) when items_per_page > 0 do
     ceil(total / items_per_page)
   end
