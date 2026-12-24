@@ -9,15 +9,13 @@ on:
   pull_request:
     branches: [ "main" ]
 
-# Sets the ENV `MIX_ENV` to `test` for running tests
-env:
-  MIX_ENV: test
-
 permissions:
   contents: read
 
 jobs:
   test:
+    env:
+      MIX_ENV: test
     # Set up a Postgres DB service. By default, Phoenix applications
     # use Postgres. This creates a database for running tests.
     # Additional services can be defined here if required.
@@ -135,3 +133,95 @@ jobs:
         run: mix dialyzer --format github
         env:
           MIX_ENV: dev
+
+  docker:
+    name: Build and smoke-test Docker image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: setlistify:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test container
+        run: |
+          set -euo pipefail
+
+          secret_key_base="$(openssl rand -hex 64)"
+          apple_private_key="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null)"
+
+          cleanup() {
+            docker rm -f setlistify-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run -d \
+            --name setlistify-smoke \
+            -p 127.0.0.1:4000:4000 \
+            -e PHX_SERVER=true \
+            -e PORT=4000 \
+            -e PHX_HOST=localhost \
+            -e SECRET_KEY_BASE="$secret_key_base" \
+            -e APPLE_MUSIC_KEY_ID=fake-key-id \
+            -e APPLE_MUSIC_TEAM_ID=fake-team-id \
+            -e APPLE_MUSIC_PRIVATE_KEY="$apple_private_key" \
+            -e SETLIST_FM_API_SECRET=fake-setlist-fm-secret \
+            -e SPOTIFY_CLIENT_ID=fake-spotify-client-id \
+            -e SPOTIFY_CLIENT_SECRET=fake-spotify-client-secret \
+            setlistify:ci
+
+          for _ in $(seq 1 30); do
+            # force_ssl redirects plain HTTP unless X-Forwarded-Proto is https
+            status="$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:4000/ || true)"
+            if [ "$status" = "200" ]; then
+              echo "GET / returned 200"
+              exit 0
+            fi
+
+            if [ "$(docker inspect -f '{{.State.Running}}' setlistify-smoke 2>/dev/null || true)" != "true" ]; then
+              echo "Container exited before becoming ready"
+              docker logs setlistify-smoke
+              exit 1
+            fi
+
+            sleep 1
+          done
+
+          echo "Timed out waiting for GET / to return 200 (last status: ${status:-none})"
+          docker logs setlistify-smoke
+          exit 1
+
+  deploy:
+    name: Deploy to Fly
+    needs: [test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-group
+      cancel-in-progress: false
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy app
+        run: flyctl deploy --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
