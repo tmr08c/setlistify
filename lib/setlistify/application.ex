@@ -44,18 +44,14 @@ defmodule Setlistify.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Setlistify.Supervisor]
 
-    # Start the supervisor
-    case Supervisor.start_link(children, opts) do
-      {:ok, _pid} = result ->
-        with {:error, reason} <- Setlistify.LokiLogger.attach() do
-          IO.puts(:stderr, "[LokiLogger] Failed to attach the log handler: #{inspect(reason)}")
-        end
-
-        result
-
-      error ->
-        error
+    # The buffer is the first child and a log sent before it starts is dropped, so attaching here
+    # ships the logs of everything that boots after it
+    with {:error, reason} <- Setlistify.LokiLogger.attach() do
+      IO.puts(:stderr, "[LokiLogger] Failed to attach the log handler: #{inspect(reason)}")
     end
+
+    # Start the supervisor
+    Supervisor.start_link(children, opts)
   end
 
   # After the tree is down, so that Loki still gets the logs of everything stopping before it

@@ -5,7 +5,7 @@ defmodule Setlistify.LokiLogger do
   The handler only formats events and hands them to `Setlistify.LokiLogger.Buffer`,
   which batches them and pushes them to Loki's HTTP API. Both are driven by the
   `config :logger, Setlistify.LokiLogger` options. Start `children/0` in the
-  supervision tree, then call `attach/0`.
+  supervision tree, then call `attach/0`; logs sent before the buffer starts are dropped.
   """
 
   alias Setlistify.LokiLogger.Buffer

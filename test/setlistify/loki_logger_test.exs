@@ -69,6 +69,12 @@ defmodule Setlistify.LokiLoggerTest do
     assert_receive {:pushed, %{"streams" => [%{"values" => [[_, "a"], [_, "b"]]}]}, _headers}, 300
   end
 
+  test "keeps the credential out of the process status" do
+    start_buffer(req_options: [auth: {:basic, "user:secret-key"}])
+
+    refute inspect(:sys.get_status(Buffer)) =~ "secret-key"
+  end
+
   test "pushes nothing on shutdown when nothing is queued" do
     start_buffer()
     stop_supervised!(Buffer)

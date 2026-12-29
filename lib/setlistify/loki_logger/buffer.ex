@@ -52,6 +52,10 @@ defmodule Setlistify.LokiLogger.Buffer do
 
   def handle_info(_message, state), do: {:noreply, state}
 
+  # `req_options` holds the Grafana credential, which a crash report would otherwise print
+  @impl true
+  def format_status(status), do: update_in(status.state.req_options, fn _ -> :redacted end)
+
   @impl true
   def terminate(_reason, %{entries: [_ | _] = entries} = state) do
     post(state, payload(entries), @shutdown_options)
