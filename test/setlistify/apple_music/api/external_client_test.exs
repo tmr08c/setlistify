@@ -320,7 +320,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
 
     test "rejects a partial artist name on a multi-artist song and logs and traces the returned song" do
       :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
-      on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
+      on_exit(fn -> ExUnit.CaptureLog.capture_log(fn -> :otel_simple_processor.set_exporter(:none) end) end)
       Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, @multi_artist_response))
 
       log =
