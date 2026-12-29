@@ -43,7 +43,7 @@
             },
             "previews": [
               {
-                "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c1/9a/be/c19abef9-cca4-ffaa-bc87-ed5f46ec2e59/mzaf_12195798000058662622.plus.aac.p.m4a"
+                "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/26/65/7c/26657c20-9fec-56d6-55ff-61a76996f19b/mzaf_6128091568231335556.plus.aac.p.m4a"
               }
             ],
             "releaseDate": "1969-09-26",
@@ -52,6 +52,168 @@
           },
           "href": "/v1/catalog/us/songs/1441164430",
           "id": "1441164430",
+          "relationships": {
+            "artists": {
+              "data": [
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "818181",
+                      "height": 2400,
+                      "textColor1": "020202",
+                      "textColor2": "141414",
+                      "textColor3": "1b1b1b",
+                      "textColor4": "2a2a2a",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/51/e2/25/51e225b0-71f7-d535-0a4d-1ce2bb92ba2f/ami-identity-6a3f1240e34153dc68804d74680cc21f-2026-06-23T21-38-41.995Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 2400
+                    },
+                    "genreNames": [
+                      "Rock"
+                    ],
+                    "name": "The Beatles",
+                    "url": "https://music.apple.com/us/artist/the-beatles/136975"
+                  },
+                  "href": "/v1/catalog/us/artists/136975",
+                  "id": "136975",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1474815798",
+                          "id": "1474815798",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441133180",
+                          "id": "1441133180",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1573250333",
+                          "id": "1573250333",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164426",
+                          "id": "1441164426",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164359",
+                          "id": "1441164359",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441163490",
+                          "id": "1441163490",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1642995371",
+                          "id": "1642995371",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164524",
+                          "id": "1441164524",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1440833098",
+                          "id": "1440833098",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164416",
+                          "id": "1441164416",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164670",
+                          "id": "1441164670",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164816",
+                          "id": "1441164816",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164604",
+                          "id": "1441164604",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441133100",
+                          "id": "1441133100",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164495",
+                          "id": "1441164495",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/6790866923",
+                          "id": "6790866923",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1582219768",
+                          "id": "1582219768",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164362",
+                          "id": "1441164362",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441165005",
+                          "id": "1441165005",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1474833332",
+                          "id": "1474833332",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441133389",
+                          "id": "1441133389",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441164525",
+                          "id": "1441164525",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441132965",
+                          "id": "1441132965",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441133181",
+                          "id": "1441133181",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1436905161",
+                          "id": "1436905161",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/136975/albums",
+                      "next": "/v1/catalog/us/artists/136975/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                }
+              ],
+              "href": "/v1/catalog/us/songs/1441164430/artists"
+            }
+          },
           "type": "songs"
         }
       ],

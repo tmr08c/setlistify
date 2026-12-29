@@ -7,6 +7,9 @@ import Config
 # any compile-time configuration in here, as it won't be applied.
 # The block below contains prod specific runtime configuration.
 
+# Logged by the music services' track search, so rejected matches can be read from Loki
+search_log_metadata = [:artist, :track, :queried_artist, :returned_artist, :returned_artists, :returned_track]
+
 # ## Using releases
 #
 # If you use `mix release`, you need to explicitly enable the server
@@ -211,7 +214,7 @@ if use_grafana_cloud do
       url: loki_endpoint,
       req_options: [auth: {:basic, "#{loki_user_id}:#{grafana_api_key}"}],
       level: :info,
-      metadata: [:request_id, :trace_id, :span_id, :user_id],
+      metadata: [:request_id, :trace_id, :span_id, :user_id | search_log_metadata],
       labels: %{
         "application" => "setlistify",
         "environment" => config_env(),
@@ -248,7 +251,7 @@ else
     config :logger, Setlistify.LokiLogger,
       url: "http://localhost:3100/loki/api/v1/push",
       level: :info,
-      metadata: [:request_id, :trace_id, :span_id, :user_id],
+      metadata: [:request_id, :trace_id, :span_id, :user_id | search_log_metadata],
       max_buffer: 50,
       labels: %{
         "application" => "setlistify",
