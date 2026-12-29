@@ -14,29 +14,31 @@ defmodule Setlistify.Application do
     Setlistify.Observability.setup()
     Setlistify.LogRedactor.install()
 
+    # Loki goes first so it stops last and still receives the logs from everything stopping before it
     children =
-      [
-        # Start the Telemetry supervisor
-        SetlistifyWeb.Telemetry,
-        # Start PromEx
-        Setlistify.PromEx,
-        # Start the PubSub system
-        {Phoenix.PubSub, name: Setlistify.PubSub},
-        # Start Finch
-        {Finch, name: Setlistify.Finch},
-        # Start the Endpoint (http/https)
-        SetlistifyWeb.Endpoint,
-        # Start the Registry for user session processes
-        {Registry, keys: :unique, name: Setlistify.UserSessionRegistry},
-        {Task.Supervisor, name: Setlistify.TokenRefreshSupervisor},
-        # Start the DynamicSupervisor for user session processes
-        {DynamicSupervisor, name: Setlistify.UserSessionSupervisor},
-        # Start Caches
-        cache(:setlist_fm_search_cache),
-        cache(:setlist_fm_setlist_cache),
-        cache(:spotify_track_cache),
-        cache(:apple_music_track_cache)
-      ] ++ apple_music_children() ++ remote_write_children()
+      loki_children() ++
+        [
+          # Start the Telemetry supervisor
+          SetlistifyWeb.Telemetry,
+          # Start PromEx
+          Setlistify.PromEx,
+          # Start the PubSub system
+          {Phoenix.PubSub, name: Setlistify.PubSub},
+          # Start Finch
+          {Finch, name: Setlistify.Finch},
+          # Start the Endpoint (http/https)
+          SetlistifyWeb.Endpoint,
+          # Start the Registry for user session processes
+          {Registry, keys: :unique, name: Setlistify.UserSessionRegistry},
+          {Task.Supervisor, name: Setlistify.TokenRefreshSupervisor},
+          # Start the DynamicSupervisor for user session processes
+          {DynamicSupervisor, name: Setlistify.UserSessionSupervisor},
+          # Start Caches
+          cache(:setlist_fm_search_cache),
+          cache(:setlist_fm_setlist_cache),
+          cache(:spotify_track_cache),
+          cache(:apple_music_track_cache)
+        ] ++ apple_music_children() ++ remote_write_children()
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
@@ -45,12 +47,18 @@ defmodule Setlistify.Application do
     # Start the supervisor
     case Supervisor.start_link(children, opts) do
       {:ok, _pid} = result ->
-        maybe_add_loki_backend()
+        Setlistify.LokiLogger.attach()
         result
 
       error ->
         error
     end
+  end
+
+  @impl true
+  def prep_stop(state) do
+    Setlistify.LokiLogger.detach()
+    state
   end
 
   # Tell Phoenix to update the endpoint configuration
@@ -71,11 +79,7 @@ defmodule Setlistify.Application do
     )
   end
 
-  defp maybe_add_loki_backend do
-    if Application.get_env(:logger, Setlistify.LokiLogger) do
-      LoggerBackends.add(Setlistify.LokiLogger)
-    end
-  end
+  defp loki_children, do: Setlistify.LokiLogger.children()
 
   defp remote_write_children do
     case Application.fetch_env(:setlistify, RemoteWrite) do

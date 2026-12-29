@@ -209,11 +209,9 @@ if use_grafana_cloud do
   if loki_endpoint && loki_user_id do
     config :logger, Setlistify.LokiLogger,
       url: loki_endpoint,
-      username: loki_user_id,
-      password: grafana_api_key,
+      req_options: [auth: {:basic, "#{loki_user_id}:#{grafana_api_key}"}],
       level: :info,
       metadata: [:request_id, :trace_id, :span_id, :user_id],
-      max_buffer: 100,
       labels: %{
         "application" => "setlistify",
         "environment" => config_env(),

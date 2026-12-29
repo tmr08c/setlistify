@@ -9,11 +9,14 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   require OpenTelemetry.Tracer
 
   @session_request_opts [
-    finch: [pool_timeout: 500],
-    connect_options: [timeout: 1500],
+    # `:connect_options` can't be combined with `:finch`, so the connect timeout is set on the pool
+    finch: [pool_timeout: 500, conn_opts: [transport_opts: [timeout: 1500]]],
     receive_timeout: 2500,
     retry: false
   ]
+
+  @doc false
+  def session_request_opts, do: @session_request_opts
 
   defp client(%UserSession{access_token: token}, endpoint \\ "https://api.spotify.com/v1/") do
     default_opts = [base_url: endpoint, auth: {:bearer, token}]

@@ -57,7 +57,6 @@ defmodule Setlistify.MixProject do
       {:hammox, "~> 1.0", only: :test},
       {:heroicons,
        github: "tailwindlabs/heroicons", tag: "v2.2.0", sparse: "optimized", app: false, compile: false, depth: 1},
-      {:logger_backends, "~> 1.0"},
       {:phoenix, "~> 1.8", override: true},
       {:phoenix_ecto, "~> 4.7"},
       {:phoenix_html, "~> 4.4"},
