@@ -1,0 +1,458 @@
+{
+  "meta": {
+    "results": {
+      "order": [
+        "songs"
+      ],
+      "rawOrder": [
+        "songs"
+      ]
+    }
+  },
+  "results": {
+    "songs": {
+      "data": [
+        {
+          "attributes": {
+            "albumName": "Brat and it’s completely different but also still brat",
+            "artistName": "Charli xcx, Addison Rae & A. G. Cook",
+            "artwork": {
+              "bgColor": "8acc00",
+              "height": 1425,
+              "textColor1": "060900",
+              "textColor2": "080b00",
+              "textColor3": "203000",
+              "textColor4": "223200",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e2/21/3b/e2213b51-6d62-8ef0-b19a-d78ec0f873d8/075679626998.jpg/{w}x{h}bb.jpg",
+              "width": 1425
+            },
+            "composerName": "Addison Rae, Alexander Guy Cook, Charlotte Aitchison & Finn Keane",
+            "discNumber": 1,
+            "durationInMillis": 157329,
+            "genreNames": [
+              "Dance",
+              "Music"
+            ],
+            "hasLyrics": true,
+            "isAppleDigitalMaster": true,
+            "isrc": "USAT22401750",
+            "name": "Von dutch a. g. cook remix featuring addison rae",
+            "playParams": {
+              "id": "1773518278",
+              "kind": "song"
+            },
+            "previews": [
+              {
+                "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fe/63/e5/fe63e514-155f-fab1-1d58-d9ed70bd81aa/mzaf_7646883831700337916.plus.aac.p.m4a"
+              }
+            ],
+            "releaseDate": "2024-03-22",
+            "trackNumber": 6,
+            "url": "https://music.apple.com/us/album/von-dutch-a-g-cook-remix-featuring-addison-rae/1773518270?i=1773518278"
+          },
+          "href": "/v1/catalog/us/songs/1773518278",
+          "id": "1773518278",
+          "relationships": {
+            "artists": {
+              "data": [
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "252524",
+                      "height": 1934,
+                      "textColor1": "f9f9f3",
+                      "textColor2": "e5e5df",
+                      "textColor3": "cfcfca",
+                      "textColor4": "bebeba",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages221/v4/e4/9b/ce/e49bce72-8d64-ff52-8580-12c65d1a18db/ami-identity-cb4aed1ba5e50eba1e49f90cd4295ee2-2026-04-29T17-27-56.049Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 1934
+                    },
+                    "genreNames": [
+                      "Pop"
+                    ],
+                    "name": "Charli xcx",
+                    "url": "https://music.apple.com/us/artist/charli-xcx/432942256"
+                  },
+                  "href": "/v1/catalog/us/artists/432942256",
+                  "id": "432942256",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1739079974",
+                          "id": "1739079974",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1760420560",
+                          "id": "1760420560",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1753114723",
+                          "id": "1753114723",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1255207566",
+                          "id": "1255207566",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1852566184",
+                          "id": "1852566184",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1468263361",
+                          "id": "1468263361",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1847473750",
+                          "id": "1847473750",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1767862943",
+                          "id": "1767862943",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1513162098",
+                          "id": "1513162098",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1750468113",
+                          "id": "1750468113",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/6774745611",
+                          "id": "6774745611",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1300709753",
+                          "id": "1300709753",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1592545087",
+                          "id": "1592545087",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1694722271",
+                          "id": "1694722271",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1320853683",
+                          "id": "1320853683",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1736230132",
+                          "id": "1736230132",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1736230132",
+                          "id": "1736230132",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1161690503",
+                          "id": "1161690503",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1630250895",
+                          "id": "1630250895",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1773518270",
+                          "id": "1773518270",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1391099686",
+                          "id": "1391099686",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1767862072",
+                          "id": "1767862072",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1732110349",
+                          "id": "1732110349",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1579552841",
+                          "id": "1579552841",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1210513679",
+                          "id": "1210513679",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/432942256/albums",
+                      "next": "/v1/catalog/us/artists/432942256/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                },
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "ecb23e",
+                      "height": 2400,
+                      "textColor1": "0a0600",
+                      "textColor2": "0c0600",
+                      "textColor3": "37280c",
+                      "textColor4": "39280c",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/e6/dc/6c/e6dc6c39-c859-8f90-5182-c3e04ad453fe/ami-identity-1d0f9308c9f01ce85efa4c566690dc9c-2025-04-23T16-09-12.446Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 2400
+                    },
+                    "genreNames": [
+                      "Pop"
+                    ],
+                    "name": "Addison Rae",
+                    "url": "https://music.apple.com/us/artist/addison-rae/1513956049"
+                  },
+                  "href": "/v1/catalog/us/artists/1513956049",
+                  "id": "1513956049",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1760427767",
+                          "id": "1760427767",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1809015416",
+                          "id": "1809015416",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1557823029",
+                          "id": "1557823029",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1773307677",
+                          "id": "1773307677",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1736230132",
+                          "id": "1736230132",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1736230132",
+                          "id": "1736230132",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1808473781",
+                          "id": "1808473781",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1793442499",
+                          "id": "1793442499",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1702263593",
+                          "id": "1702263593",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1778498972",
+                          "id": "1778498972",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/1513956049/albums"
+                    }
+                  },
+                  "type": "artists"
+                },
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "a9b2c6",
+                      "height": 1658,
+                      "textColor1": "140b07",
+                      "textColor2": "281f0d",
+                      "textColor3": "322c2d",
+                      "textColor4": "423c32",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages122/v4/14/df/32/14df3258-64a0-c5f4-145d-d39720158a4e/b6debd15-659b-400e-81df-38cea730e31e_ami-identity-4431d611a2a081ed37e4bf737b95d61b-2024-02-23T09-07-39.298Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 1658
+                    },
+                    "genreNames": [
+                      "Pop"
+                    ],
+                    "name": "A. G. Cook",
+                    "url": "https://music.apple.com/us/artist/a-g-cook/744253464"
+                  },
+                  "href": "/v1/catalog/us/artists/744253464",
+                  "id": "744253464",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1743823674",
+                          "id": "1743823674",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1563198882",
+                          "id": "1563198882",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1563198882",
+                          "id": "1563198882",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/6784682438",
+                          "id": "6784682438",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1544377328",
+                          "id": "1544377328",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1527199950",
+                          "id": "1527199950",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1742278202",
+                          "id": "1742278202",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/6785450715",
+                          "id": "6785450715",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1696824108",
+                          "id": "1696824108",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1170845049",
+                          "id": "1170845049",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1569849001",
+                          "id": "1569849001",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1138049242",
+                          "id": "1138049242",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1545282715",
+                          "id": "1545282715",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1742281128",
+                          "id": "1742281128",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1742272891",
+                          "id": "1742272891",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1545282784",
+                          "id": "1545282784",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1544863293",
+                          "id": "1544863293",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1714687632",
+                          "id": "1714687632",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1601034484",
+                          "id": "1601034484",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1568662170",
+                          "id": "1568662170",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1566980772",
+                          "id": "1566980772",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1561899347",
+                          "id": "1561899347",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1710822653",
+                          "id": "1710822653",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1564251734",
+                          "id": "1564251734",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1563789778",
+                          "id": "1563789778",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/744253464/albums",
+                      "next": "/v1/catalog/us/artists/744253464/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                }
+              ],
+              "href": "/v1/catalog/us/songs/1773518278/artists"
+            }
+          },
+          "type": "songs"
+        }
+      ],
+      "href": "/v1/catalog/us/search?limit=1&offset=2&term=Charli+xcx+Von+dutch&types=songs",
+      "next": "/v1/catalog/us/search?offset=3&term=Charli+xcx+Von+dutch&types=songs"
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "meta": {
+    "results": {
+      "order": [
+        "songs"
+      ],
+      "rawOrder": [
+        "songs"
+      ]
+    }
+  },
+  "results": {
+    "songs": {
+      "data": [
+        {
+          "attributes": {
+            "albumName": "Flower Boy",
+            "artistName": "Tyler, The Creator",
+            "artwork": {
+              "bgColor": "ffb328",
+              "height": 1500,
+              "textColor1": "350f06",
+              "textColor2": "221b0e",
+              "textColor3": "5d300d",
+              "textColor4": "4e3913",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/fd/fd/8c/fdfd8c26-b8f9-4768-41d3-b24773250c65/886446605814.jpg/{w}x{h}bb.jpg",
+              "width": 1500
+            },
+            "composerName": "Tyler Okonma",
+            "contentRating": "explicit",
+            "discNumber": 1,
+            "durationInMillis": 180384,
+            "genreNames": [
+              "Hip-Hop/Rap",
+              "Music"
+            ],
+            "hasLyrics": true,
+            "isAppleDigitalMaster": true,
+            "isrc": "USQX91701275",
+            "name": "See You Again (feat. Kali Uchis)",
+            "playParams": {
+              "id": "1254572572",
+              "kind": "song"
+            },
+            "previews": [
+              {
+                "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/31/02/74/31027419-5368-a447-5fbd-d052d9d3cbc4/mzaf_11445750342311530033.plus.aac.p.m4a"
+              }
+            ],
+            "releaseDate": "2017-07-21",
+            "trackNumber": 4,
+            "url": "https://music.apple.com/us/album/see-you-again-feat-kali-uchis/1254572564?i=1254572572"
+          },
+          "href": "/v1/catalog/us/songs/1254572572",
+          "id": "1254572572",
+          "relationships": {
+            "artists": {
+              "data": [
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "0090d9",
+                      "height": 2400,
+                      "textColor1": "160904",
+                      "textColor2": "1a1411",
+                      "textColor3": "11242f",
+                      "textColor4": "152d39",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages221/v4/67/28/88/672888f9-ed18-c353-8873-eabd049ae370/ami-identity-5220889b0ae102bdc4b0b3549da4382c-2025-07-21T02-00-38.393Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 2400
+                    },
+                    "genreNames": [
+                      "Hip-Hop/Rap"
+                    ],
+                    "name": "Tyler, The Creator",
+                    "url": "https://music.apple.com/us/artist/tyler-the-creator/420368335"
+                  },
+                  "href": "/v1/catalog/us/artists/420368335",
+                  "id": "420368335",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1463409338",
+                          "id": "1463409338",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1776500452",
+                          "id": "1776500452",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1254572564",
+                          "id": "1254572564",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1573484415",
+                          "id": "1573484415",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1225119790",
+                          "id": "1225119790",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1547500459",
+                          "id": "1547500459",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1827715784",
+                          "id": "1827715784",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1496259436",
+                          "id": "1496259436",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1437344492",
+                          "id": "1437344492",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1679454273",
+                          "id": "1679454273",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1626347712",
+                          "id": "1626347712",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1363319333",
+                          "id": "1363319333",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/600946351",
+                          "id": "600946351",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1444322705",
+                          "id": "1444322705",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/983056044",
+                          "id": "983056044",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/433409557",
+                          "id": "433409557",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1572330842",
+                          "id": "1572330842",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1441586573",
+                          "id": "1441586573",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1496261480",
+                          "id": "1496261480",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1393188690",
+                          "id": "1393188690",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1775074027",
+                          "id": "1775074027",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1436540631",
+                          "id": "1436540631",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1584238310",
+                          "id": "1584238310",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/6781040566",
+                          "id": "6781040566",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1466671228",
+                          "id": "1466671228",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/420368335/albums",
+                      "next": "/v1/catalog/us/artists/420368335/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                }
+              ],
+              "href": "/v1/catalog/us/songs/1254572572/artists"
+            }
+          },
+          "type": "songs"
+        }
+      ],
+      "href": "/v1/catalog/us/search?limit=1&term=Tyler%2C+The+Creator+See+You+Again&types=songs",
+      "next": "/v1/catalog/us/search?offset=1&term=Tyler%2C+The+Creator+See+You+Again&types=songs"
+    }
+  }
+}

@@ -6,6 +6,14 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
   alias Setlistify.AppleMusic.DeveloperTokenManager
   alias Setlistify.AppleMusic.UserSession
 
+  require Record
+
+  Record.defrecord(
+    :span,
+    :span,
+    Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl")
+  )
+
   @test_private_pem """
   -----BEGIN PRIVATE KEY-----
   MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgPPtyY/6NgUDDyUOn
@@ -17,6 +25,16 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
   @search_response fixture_dir()
                    |> Path.join("apple_music_track_search_response.json")
                    |> File.read!()
+
+  # Real response recorded with offset=2: Apple's top result for "Charli xcx Von dutch"
+  # is currently the single-artist original.
+  @multi_artist_response fixture_dir()
+                         |> Path.join("apple_music_multi_artist_search_response.json")
+                         |> File.read!()
+
+  @separator_in_name_response fixture_dir()
+                              |> Path.join("apple_music_separator_in_name_search_response.json")
+                              |> File.read!()
 
   @create_playlist_response fixture_dir()
                             |> Path.join("apple_music_create_playlist_response.json")
@@ -274,6 +292,56 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                  "Some Other Band"
                )
     end
+
+    test "asks Apple to include the credited artists on each song" do
+      test_pid = self()
+
+      Req.Test.expect(MyAppleMusicStub, fn conn ->
+        send(test_pid, {:params, conn.query_params})
+        json_resp(conn, @search_response)
+      end)
+
+      assert %{track_id: _} =
+               ExternalClient.search_for_track(@user_session, "The Beatles", "Come Together")
+
+      assert_received {:params, %{"include" => %{"songs" => "artists"}}}
+    end
+
+    test "accepts any credited artist on a multi-artist song" do
+      for artist <- ["Charli xcx", "Addison Rae", "A. G. Cook"] do
+        Req.Test.expect(MyAppleMusicStub, &json_resp(&1, @multi_artist_response))
+
+        assert %{track_id: "1773518278"} =
+                 ExternalClient.search_for_track(@user_session, artist, "Von dutch"),
+               "expected #{artist} to match"
+      end
+    end
+
+    test "accepts an artist whose name contains a separator" do
+      Req.Test.expect(MyAppleMusicStub, &json_resp(&1, @separator_in_name_response))
+
+      assert %{track_id: _} =
+               ExternalClient.search_for_track(@user_session, "Tyler, The Creator", "See You Again")
+    end
+
+    test "rejects a partial artist name on a multi-artist song and traces the returned song" do
+      :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
+      Req.Test.expect(MyAppleMusicStub, &json_resp(&1, @multi_artist_response))
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert ExternalClient.search_for_track(@user_session, "Charli", "Von dutch") == nil
+        end)
+
+      assert log =~ "Rejected search result: artist mismatch"
+
+      assert_receive {:span, span(name: "Setlistify.AppleMusic.API.ExternalClient.search_for_track") = s}
+
+      assert %{
+               "returned_track" => "Von dutch a. g. cook remix featuring addison rae",
+               "returned_artists" => "Charli xcx, Addison Rae, A. G. Cook"
+             } = rejection_event_attributes(s)
+    end
   end
 
   describe "create_playlist/4" do
@@ -378,5 +446,21 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
       assert {:error, :unauthorized} =
                ExternalClient.create_playlist(@user_session, "My Playlist", "A description", ["1441164430", "1440857781"])
     end
+  end
+
+  defp json_resp(conn, body) do
+    conn
+    |> Plug.Conn.put_resp_header("content-type", "application/json")
+    |> Plug.Conn.send_resp(200, body)
+  end
+
+  defp rejection_event_attributes(span_record) do
+    [event] =
+      span_record
+      |> span(:events)
+      |> :otel_events.list()
+      |> Enum.filter(&(elem(&1, 2) == "search.result_rejected"))
+
+    event |> elem(3) |> :otel_attributes.map()
   end
 end

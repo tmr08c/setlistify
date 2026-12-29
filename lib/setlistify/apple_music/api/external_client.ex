@@ -96,7 +96,12 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
     request_fn = fn req ->
       Req.get(req,
         url: "/v1/catalog/#{user_session.storefront}/search",
-        params: %{term: "#{artist} #{track}", types: "songs", limit: 1}
+        params: %{
+          term: "#{artist} #{track}",
+          types: "songs",
+          limit: 1,
+          "include[songs]": "artists"
+        }
       )
     end
 
@@ -125,8 +130,10 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
 
   defp evaluate_search_result(song, artist, track) do
     result_artist = get_in(song, ["attributes", "artistName"])
+    credited_artists = credited_artist_names(song)
+    returned_track = get_in(song, ["attributes", "name"])
 
-    if artist_match?(artist, result_artist) do
+    if Enum.any?([result_artist | credited_artists], &artist_match?(artist, &1)) do
       OpenTelemetry.Tracer.set_attributes([
         {"track.id", song["id"]},
         {"search.outcome", "match"}
@@ -137,6 +144,8 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
       Logger.warning("Rejected search result: artist mismatch", %{
         queried_artist: artist,
         returned_artist: result_artist,
+        returned_artists: credited_artists,
+        returned_track: returned_track,
         track: track
       })
 
@@ -146,11 +155,20 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
         {"reason", "artist_mismatch"},
         {"queried_artist", artist},
         {"returned_artist", result_artist || ""},
+        {"returned_artists", Enum.join(credited_artists, ", ")},
+        {"returned_track", returned_track || ""},
         {"track", track}
       ])
 
       {:ok, :no_match}
     end
+  end
+
+  defp credited_artist_names(song) do
+    song
+    |> get_in(["relationships", "artists", "data"])
+    |> List.wrap()
+    |> Enum.map(&get_in(&1, ["attributes", "name"]))
   end
 
   defp artist_match?(_queried, nil), do: false
