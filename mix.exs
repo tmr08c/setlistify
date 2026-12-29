@@ -11,6 +11,8 @@ defmodule Setlistify.MixProject do
       listeners: [Phoenix.CodeReloader],
       aliases: aliases(),
       deps: deps(),
+      # Skip package releases younger than 7 days to limit exposure to compromised publishes
+      hex: [cooldown: "7d"],
       # The exporter must start before OpenTelemetry, or its connection can fail and traces are lost
       releases: [
         setlistify: [applications: [opentelemetry_exporter: :permanent, opentelemetry: :temporary]]
@@ -25,6 +27,10 @@ defmodule Setlistify.MixProject do
         mermaid: true
       ]
     ]
+  end
+
+  def cli do
+    [preferred_envs: [precommit: :test]]
   end
 
   # Configuration for the OTP application.
