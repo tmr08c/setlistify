@@ -15,7 +15,13 @@ defmodule Setlistify.LokiLoggerTest do
       {Task.Supervisor, name: Buffer.task_supervisor(), max_children: Map.get(context, :max_children, :infinity)}
     )
 
-    :ok
+    original = Application.get_env(:logger, LokiLogger)
+
+    on_exit(fn ->
+      if original,
+        do: Application.put_env(:logger, LokiLogger, original),
+        else: Application.delete_env(:logger, LokiLogger)
+    end)
   end
 
   test "pushes entries with their level, trace, metadata and auth" do
@@ -109,16 +115,8 @@ defmodule Setlistify.LokiLoggerTest do
   end
 
   test "attaches as a :logger handler" do
-    original = Application.get_env(:logger, LokiLogger)
     Application.put_env(:logger, LokiLogger, labels: %{"application" => "setlistify"}, level: :info, metadata: [:user_id])
-
-    on_exit(fn ->
-      LokiLogger.detach()
-
-      if original,
-        do: Application.put_env(:logger, LokiLogger, original),
-        else: Application.delete_env(:logger, LokiLogger)
-    end)
+    on_exit(&LokiLogger.detach/0)
 
     pid = start_buffer()
     assert :ok = LokiLogger.attach()
@@ -135,14 +133,6 @@ defmodule Setlistify.LokiLoggerTest do
   end
 
   test "children are the task supervisor and the buffer, and only when Loki is configured" do
-    original = Application.get_env(:logger, LokiLogger)
-
-    on_exit(fn ->
-      if original,
-        do: Application.put_env(:logger, LokiLogger, original),
-        else: Application.delete_env(:logger, LokiLogger)
-    end)
-
     Application.put_env(:logger, LokiLogger,
       url: "http://loki.test/push",
       max_buffer: 7,
