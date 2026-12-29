@@ -100,6 +100,10 @@ jobs:
       - name: Run Credo
         run: mix credo --strict
 
+      # Step: Check that AGENTS.md matches the configured dependency usage rules.
+      - name: Check usage rules are synced
+        run: mix usage_rules.sync --check
+
       # Step: Execute the tests.
       - name: Run tests
         run: mix test
