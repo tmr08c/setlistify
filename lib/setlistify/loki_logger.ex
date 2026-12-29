@@ -36,10 +36,7 @@ defmodule Setlistify.LokiLogger do
           config: %{labels: Keyword.get(config, :labels, %{}), metadata: Keyword.get(config, :metadata, [])}
         }
 
-        case :logger.add_handler(@handler_id, __MODULE__, handler_config) do
-          {:error, {:already_exist, _}} -> :ok
-          result -> result
-        end
+        :logger.add_handler(@handler_id, __MODULE__, handler_config)
     end
   end
 
@@ -54,13 +51,8 @@ defmodule Setlistify.LokiLogger do
     labels = put_label(labels, "trace_id", metadata[:trace_id])
     labels = put_label(labels, "span_id", metadata[:span_id])
 
-    Buffer.push({labels, timestamp(meta), line(level, msg, meta, metadata)})
+    Buffer.push({labels, Integer.to_string(meta.time * 1000), line(level, msg, meta, metadata)})
   end
-
-  @doc false
-  def removing_handler(_config), do: Buffer.flush()
-
-  defp timestamp(%{time: microseconds}), do: Integer.to_string(microseconds * 1000)
 
   defp line(level, msg, meta, metadata) do
     message =
@@ -75,5 +67,7 @@ defmodule Setlistify.LokiLogger do
   end
 
   defp put_label(labels, _name, nil), do: labels
-  defp put_label(labels, name, value), do: Map.put(labels, name, to_string(value))
+  defp put_label(labels, name, value) when is_binary(value), do: Map.put(labels, name, value)
+  # `:logger` removes a handler that raises, so a label can't be allowed to crash it
+  defp put_label(labels, name, value), do: Map.put(labels, name, inspect(value))
 end

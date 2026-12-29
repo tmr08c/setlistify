@@ -22,6 +22,18 @@ defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
     assert {:error, %Req.TransportError{}} = Req.get(Req.merge(Req.new(), [url: "http://localhost:1"] ++ opts))
   end
 
+  test "doesn't retry when restoring a session" do
+    Application.put_env(:setlistify, :spotify_req_options, plug: {Req.Test, MySpotifyStub}, retry_delay: 0)
+    Req.Test.expect(MySpotifyStub, &Plug.Conn.send_resp(&1, 503, ""))
+
+    capture_log(fn ->
+      assert {:error, _reason} = ExternalClient.refresh_to_user_session("refresh")
+    end)
+
+    # A retry would need a second expectation, and fail on the unexpected request
+    Req.Test.verify!()
+  end
+
   test "keeps retries when signing in" do
     Application.put_env(:setlistify, :spotify_req_options, plug: {Req.Test, MySpotifyStub}, retry_delay: 0)
 

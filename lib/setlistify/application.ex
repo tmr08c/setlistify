@@ -16,7 +16,7 @@ defmodule Setlistify.Application do
 
     # Loki goes first so it stops last and still receives the logs from everything stopping before it
     children =
-      loki_children() ++
+      Setlistify.LokiLogger.children() ++
         [
           # Start the Telemetry supervisor
           SetlistifyWeb.Telemetry,
@@ -47,7 +47,10 @@ defmodule Setlistify.Application do
     # Start the supervisor
     case Supervisor.start_link(children, opts) do
       {:ok, _pid} = result ->
-        Setlistify.LokiLogger.attach()
+        with {:error, reason} <- Setlistify.LokiLogger.attach() do
+          IO.puts(:stderr, "[LokiLogger] Failed to attach the log handler: #{inspect(reason)}")
+        end
+
         result
 
       error ->
@@ -55,11 +58,9 @@ defmodule Setlistify.Application do
     end
   end
 
+  # After the tree is down, so that Loki still gets the logs of everything stopping before it
   @impl true
-  def prep_stop(state) do
-    Setlistify.LokiLogger.detach()
-    state
-  end
+  def stop(_state), do: Setlistify.LokiLogger.detach()
 
   # Tell Phoenix to update the endpoint configuration
   # whenever the application is updated.
@@ -78,8 +79,6 @@ defmodule Setlistify.Application do
       id: name
     )
   end
-
-  defp loki_children, do: Setlistify.LokiLogger.children()
 
   defp remote_write_children do
     case Application.fetch_env(:setlistify, RemoteWrite) do

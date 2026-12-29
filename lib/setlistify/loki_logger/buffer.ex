@@ -2,29 +2,26 @@ defmodule Setlistify.LokiLogger.Buffer do
   @moduledoc """
   Batches log entries for `Setlistify.LokiLogger` and pushes them to Loki.
 
-  Batches are posted from a `Task.Supervisor`, which drops a batch when too many posts are
-  already in flight. `flush/1` and shutdown post synchronously.
+  Full and timed batches are posted from a `Task.Supervisor`, which drops a batch (with a line on
+  stderr) when too many posts are already in flight. The final batch on shutdown is posted
+  synchronously, with a short timeout so that it fits inside the child's shutdown window.
   """
   use GenServer
 
   @default_url "http://localhost:3100/loki/api/v1/push"
   @default_max_buffer 100
   @flush_interval to_timeout(second: 1)
+  @shutdown_receive_timeout to_timeout(second: 3)
   @task_supervisor Setlistify.LokiTaskSupervisor
 
   def task_supervisor, do: @task_supervisor
 
-  def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
+  def child_spec(opts), do: Map.put(super(opts), :shutdown, to_timeout(second: 6))
+
+  def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
   @doc "Queues an entry: `{labels, unix_nano_string, line}`."
-  def push(entry, server \\ __MODULE__), do: GenServer.cast(server, {:push, entry})
-
-  @doc "Posts everything queued so far and waits for the response."
-  def flush(server \\ __MODULE__) do
-    GenServer.call(server, :flush)
-  catch
-    :exit, _ -> :ok
-  end
+  def push(entry), do: GenServer.cast(__MODULE__, {:push, entry})
 
   @impl true
   def init(opts) do
@@ -37,43 +34,45 @@ defmodule Setlistify.LokiLogger.Buffer do
        url: Keyword.get(opts, :url, @default_url),
        max_buffer: Keyword.get(opts, :max_buffer, @default_max_buffer),
        req_options: Keyword.get(opts, :req_options, []),
-       entries: [],
-       count: 0
+       entries: []
      }}
   end
 
   @impl true
   def handle_cast({:push, entry}, state) do
-    state = %{state | entries: [entry | state.entries], count: state.count + 1}
-    {:noreply, if(state.count >= state.max_buffer, do: send_entries(state, :async), else: state)}
+    state = %{state | entries: [entry | state.entries]}
+    {:noreply, if(length(state.entries) >= state.max_buffer, do: send_async(state), else: state)}
   end
-
-  @impl true
-  def handle_call(:flush, _from, state), do: {:reply, :ok, send_entries(state, :sync)}
 
   @impl true
   def handle_info(:flush, state) do
     schedule_flush()
-    {:noreply, send_entries(state, :async)}
+    {:noreply, send_async(state)}
   end
 
   @impl true
-  def terminate(_reason, state), do: send_entries(state, :sync)
+  def terminate(_reason, %{entries: [_ | _] = entries} = state) do
+    post(state, payload(entries), receive_timeout: @shutdown_receive_timeout)
+  end
+
+  def terminate(_reason, _state), do: :ok
 
   defp schedule_flush, do: Process.send_after(self(), :flush, @flush_interval)
 
-  defp send_entries(%{entries: []} = state, _mode), do: state
+  defp send_async(%{entries: []} = state), do: state
 
-  defp send_entries(state, mode) do
+  defp send_async(state) do
     payload = payload(state.entries)
-    post = fn -> post(state, payload) end
 
-    case mode do
-      :async -> Task.Supervisor.start_child(@task_supervisor, post)
-      :sync -> post.()
+    case Task.Supervisor.start_child(@task_supervisor, fn -> post(state, payload) end) do
+      {:ok, _pid} ->
+        :ok
+
+      {:error, :max_children} ->
+        IO.puts(:stderr, "[LokiLogger] Dropped #{length(state.entries)} entries: too many pushes in flight")
     end
 
-    %{state | entries: [], count: 0}
+    %{state | entries: []}
   end
 
   defp payload(entries) do
@@ -87,8 +86,8 @@ defmodule Setlistify.LokiLogger.Buffer do
   end
 
   # Failures go to stderr rather than `Logger`, which would feed them back into this buffer
-  defp post(state, payload) do
-    case Req.post([url: state.url, json: payload, retry: false] ++ state.req_options) do
+  defp post(state, payload, extra_options \\ []) do
+    case Req.post([url: state.url, json: payload, retry: false] ++ extra_options ++ state.req_options) do
       {:ok, %{status: status}} when status in 200..299 -> :ok
       {:ok, %{status: status}} -> IO.puts(:stderr, "[LokiLogger] Failed to send logs. Status: #{status}")
       {:error, reason} -> IO.puts(:stderr, "[LokiLogger] Failed to send logs: #{inspect(reason)}")

@@ -21,9 +21,9 @@ defmodule Setlistify.LokiLoggerTest do
     LokiLogger.log(event(:warning, {:string, "something odd"}, %{user_id: "u1", trace_id: "abc", ignored: 1}), @config)
     LokiLogger.log(event(:info, {~c"count: ~p", [3]}, %{span_id: "not configured"}), @config)
     LokiLogger.log(event(:info, {:report, %{reason: :boom}}, %{}), @config)
-    Buffer.flush()
+    stop_supervised!(Buffer)
 
-    assert_receive {:pushed, %{"streams" => streams}, headers}
+    assert_received {:pushed, %{"streams" => streams}, headers}
     assert "Basic " <> _ = headers["authorization"]
 
     assert %{
@@ -40,7 +40,16 @@ defmodule Setlistify.LokiLoggerTest do
     assert report =~ "boom"
   end
 
-  test "pushes once the buffer is full, without a flush" do
+  test "labels a trace id that isn't a string instead of crashing" do
+    start_buffer()
+
+    LokiLogger.log(event(:info, {:string, "a"}, %{trace_id: {1, 2}}), @config)
+    stop_supervised!(Buffer)
+
+    assert_received {:pushed, %{"streams" => [%{"stream" => %{"trace_id" => "{1, 2}"}}]}, _headers}
+  end
+
+  test "pushes once the buffer is full" do
     start_buffer(max_buffer: 2)
 
     LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
@@ -50,7 +59,7 @@ defmodule Setlistify.LokiLoggerTest do
     assert_receive {:pushed, %{"streams" => [%{"values" => [[_, "a"], [_, "b"]]}]}, _headers}, 1_000
   end
 
-  test "pushes on the timer" do
+  test "pushes on :flush" do
     pid = start_buffer()
 
     LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
@@ -59,28 +68,35 @@ defmodule Setlistify.LokiLoggerTest do
     assert_receive {:pushed, %{"streams" => [_]}, _headers}, 1_000
   end
 
-  test "pushes what's queued on shutdown, and nothing when nothing is" do
+  test "pushes nothing on shutdown when nothing is queued" do
     start_buffer()
     stop_supervised!(Buffer)
-    refute_received {:pushed, _body, _headers}
 
-    start_buffer()
-    LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
-    stop_supervised!(Buffer)
-    assert_received {:pushed, %{"streams" => [_]}, _headers}
+    refute_received {:pushed, _body, _headers}
   end
 
-  test "survives a rejected push" do
-    pid = start_buffer(status: 500)
+  test "reports a rejected push on stderr" do
+    start_buffer(status: 500)
 
     stderr =
       capture_io(:stderr, fn ->
         LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
-        Buffer.flush()
+        stop_supervised!(Buffer)
       end)
 
     assert stderr =~ "Failed to send logs. Status: 500"
-    assert Process.alive?(pid)
+  end
+
+  test "reports an unreachable Loki on stderr" do
+    start_supervised!({Buffer, url: "http://localhost:1"})
+
+    stderr =
+      capture_io(:stderr, fn ->
+        LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
+        stop_supervised!(Buffer)
+      end)
+
+    assert stderr =~ "Failed to send logs:"
   end
 
   test "attaches as a :logger handler" do
@@ -89,20 +105,20 @@ defmodule Setlistify.LokiLoggerTest do
 
     on_exit(fn ->
       LokiLogger.detach()
-      Application.put_env(:logger, LokiLogger, original)
+
+      if original,
+        do: Application.put_env(:logger, LokiLogger, original),
+        else: Application.delete_env(:logger, LokiLogger)
     end)
 
-    start_buffer()
-    assert :ok = LokiLogger.attach()
+    pid = start_buffer()
     assert :ok = LokiLogger.attach()
 
     ExUnit.CaptureLog.capture_log(fn -> Logger.warning("from logger", user_id: 7) end)
-    LokiLogger.detach()
+    send(pid, :flush)
 
-    assert_receive {:pushed, %{"streams" => [%{"stream" => %{"level" => "warning"}, "values" => [[_, line]]}]}, _headers},
-                   1_000
-
-    assert line == "from logger user_id=7"
+    assert_receive {:pushed, %{"streams" => streams}, _headers}, 1_000
+    assert %{"values" => [[_, "from logger user_id=7"]]} = Enum.find(streams, &(&1["stream"]["level"] == "warning"))
   end
 
   test "children are empty unless Loki is configured" do
