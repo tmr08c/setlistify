@@ -1,5 +1,6 @@
 defmodule Setlistify.AppleMusic.API.ExternalClientTest do
-  # async: false required because DeveloperTokenManager is a named process
+  # async: false required because DeveloperTokenManager is a named process and one test
+  # points the global OpenTelemetry exporter at itself
   use Setlistify.DataCase, async: false
 
   alias Setlistify.AppleMusic.API.ExternalClient
@@ -8,11 +9,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
 
   require Record
 
-  Record.defrecord(
-    :span,
-    :span,
-    Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl")
-  )
+  Record.defrecordp(:span, Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl"))
 
   @test_private_pem """
   -----BEGIN PRIVATE KEY-----
@@ -31,10 +28,12 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
   @multi_artist_response fixture_dir()
                          |> Path.join("apple_music_multi_artist_search_response.json")
                          |> File.read!()
+                         |> JSON.decode!()
 
   @separator_in_name_response fixture_dir()
                               |> Path.join("apple_music_separator_in_name_search_response.json")
                               |> File.read!()
+                              |> JSON.decode!()
 
   @create_playlist_response fixture_dir()
                             |> Path.join("apple_music_create_playlist_response.json")
@@ -293,47 +292,44 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                )
     end
 
-    test "asks Apple to include the credited artists on each song" do
+    test "asks Apple for the credited artists and accepts any of them" do
       test_pid = self()
 
-      Req.Test.expect(MyAppleMusicStub, fn conn ->
+      Req.Test.expect(MyAppleMusicStub, 3, fn conn ->
         send(test_pid, {:params, conn.query_params})
-        json_resp(conn, @search_response)
+        Req.Test.json(conn, @multi_artist_response)
       end)
 
-      assert %{track_id: _} =
-               ExternalClient.search_for_track(@user_session, "The Beatles", "Come Together")
-
-      assert_received {:params, %{"include" => %{"songs" => "artists"}}}
-    end
-
-    test "accepts any credited artist on a multi-artist song" do
       for artist <- ["Charli xcx", "Addison Rae", "A. G. Cook"] do
-        Req.Test.expect(MyAppleMusicStub, &json_resp(&1, @multi_artist_response))
-
         assert %{track_id: "1773518278"} =
                  ExternalClient.search_for_track(@user_session, artist, "Von dutch"),
                "expected #{artist} to match"
+
+        assert_received {:params, %{"include" => %{"songs" => "artists"}}}
       end
     end
 
+    # Guards against matching by splitting artistName on ", " and " & "
     test "accepts an artist whose name contains a separator" do
-      Req.Test.expect(MyAppleMusicStub, &json_resp(&1, @separator_in_name_response))
+      Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, @separator_in_name_response))
 
       assert %{track_id: _} =
                ExternalClient.search_for_track(@user_session, "Tyler, The Creator", "See You Again")
     end
 
-    test "rejects a partial artist name on a multi-artist song and traces the returned song" do
+    test "rejects a partial artist name on a multi-artist song and logs and traces the returned song" do
       :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
-      Req.Test.expect(MyAppleMusicStub, &json_resp(&1, @multi_artist_response))
+      on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
+      Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, @multi_artist_response))
 
       log =
-        ExUnit.CaptureLog.capture_log(fn ->
+        ExUnit.CaptureLog.capture_log([metadata: [:returned_track, :returned_artists]], fn ->
           assert ExternalClient.search_for_track(@user_session, "Charli", "Von dutch") == nil
         end)
 
       assert log =~ "Rejected search result: artist mismatch"
+      assert log =~ "returned_track=Von dutch a. g. cook remix featuring addison rae"
+      assert log =~ "returned_artists=Charli xcx, Addison Rae, A. G. Cook"
 
       assert_receive {:span, span(name: "Setlistify.AppleMusic.API.ExternalClient.search_for_track") = s}
 
@@ -448,19 +444,11 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
     end
   end
 
-  defp json_resp(conn, body) do
-    conn
-    |> Plug.Conn.put_resp_header("content-type", "application/json")
-    |> Plug.Conn.send_resp(200, body)
-  end
-
   defp rejection_event_attributes(span_record) do
-    [event] =
-      span_record
-      |> span(:events)
-      |> :otel_events.list()
-      |> Enum.filter(&(elem(&1, 2) == "search.result_rejected"))
+    [attributes] =
+      for {:event, _time, "search.result_rejected", attributes} <- span_record |> span(:events) |> :otel_events.list(),
+          do: attributes
 
-    event |> elem(3) |> :otel_attributes.map()
+    :otel_attributes.map(attributes)
   end
 end

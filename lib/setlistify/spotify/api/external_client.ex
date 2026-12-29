@@ -161,9 +161,11 @@ defmodule Setlistify.Spotify.API.ExternalClient do
 
       {:ok, %{track_id: track_info["uri"]}}
     else
+      returned_artists = Enum.join(result_artists, ", ")
+
       Logger.warning("Rejected search result: artist mismatch", %{
         queried_artist: artist,
-        returned_artists: result_artists,
+        returned_artists: returned_artists,
         track: track
       })
 
@@ -172,7 +174,7 @@ defmodule Setlistify.Spotify.API.ExternalClient do
       OpenTelemetry.Tracer.add_event("search.result_rejected", [
         {"reason", "artist_mismatch"},
         {"queried_artist", artist},
-        {"returned_artists", Enum.join(result_artists, ", ")},
+        {"returned_artists", returned_artists},
         {"track", track}
       ])
 

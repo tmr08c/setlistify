@@ -1,14 +1,14 @@
 import Config
 
-# Logged by the music services' track search, so rejected matches can be read from Loki
-search_log_metadata = [:artist, :track, :queried_artist, :returned_artist, :returned_artists, :returned_track]
-
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration
 # and secrets from environment variables or elsewhere. Do not define
 # any compile-time configuration in here, as it won't be applied.
 # The block below contains prod specific runtime configuration.
+
+# Logged by the music services' track search, so rejected matches can be read from Loki
+search_log_metadata = [:artist, :track, :queried_artist, :returned_artist, :returned_artists, :returned_track]
 
 # ## Using releases
 #
