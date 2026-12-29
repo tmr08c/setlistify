@@ -3,7 +3,20 @@ import Config
 # Console logger configuration - include trace context
 config :logger, :console,
   format: "$time [$level] $message $metadata\n",
-  metadata: [:request_id, :trace_id, :span_id, :user_id, :module, :function]
+  metadata: [
+    :request_id,
+    :trace_id,
+    :span_id,
+    :user_id,
+    :module,
+    :function,
+    :artist,
+    :track,
+    :queried_artist,
+    :returned_artist,
+    :returned_artists,
+    :returned_track
+  ]
 
 # Logger configuration
 config :logger, level: :debug

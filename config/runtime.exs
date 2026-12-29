@@ -1,5 +1,8 @@
 import Config
 
+# Logged by the music services' track search, so rejected matches can be read from Loki
+search_log_metadata = [:artist, :track, :queried_artist, :returned_artist, :returned_artists, :returned_track]
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration
@@ -212,7 +215,7 @@ if use_grafana_cloud do
       username: loki_user_id,
       password: grafana_api_key,
       level: :info,
-      metadata: [:request_id, :trace_id, :span_id, :user_id],
+      metadata: [:request_id, :trace_id, :span_id, :user_id | search_log_metadata],
       max_buffer: 100,
       labels: %{
         "application" => "setlistify",
@@ -266,7 +269,7 @@ else
   config :logger, Setlistify.LokiLogger,
     url: "http://localhost:3100/loki/api/v1/push",
     level: :info,
-    metadata: [:request_id, :trace_id, :span_id, :user_id],
+    metadata: [:request_id, :trace_id, :span_id, :user_id | search_log_metadata],
     max_buffer: 50,
     labels: %{
       "application" => "setlistify",
