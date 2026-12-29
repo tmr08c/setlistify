@@ -13,6 +13,7 @@ defmodule Setlistify.MixProject do
       deps: deps(),
       # Skip package releases younger than 7 days to limit exposure to compromised publishes
       hex: [cooldown: "7d"],
+      usage_rules: usage_rules(),
       # The exporter must start before OpenTelemetry, or its connection can fail and traces are lost
       releases: [
         setlistify: [applications: [opentelemetry_exporter: :permanent, opentelemetry: :temporary]]
@@ -97,12 +98,27 @@ defmodule Setlistify.MixProject do
       # Code quality
       {:styler, "~> 1.12", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
 
       # Tidewave - AI assistant for development
       {:tidewave, "~> 0.9", only: :dev},
 
       # OpenTelemetry LiveView Process Propagation
       {:opentelemetry_phoenix_live_view_process_propagator, "~> 0.1"}
+    ]
+  end
+
+  # Dependency usage rules synced into AGENTS.md with `mix usage_rules.sync`.
+  # Linked rather than inlined so agents load them only when needed.
+  defp usage_rules do
+    [
+      file: "AGENTS.md",
+      usage_rules: [
+        {:usage_rules, link: :markdown, sub_rules: []},
+        {"phoenix:phoenix", link: :markdown},
+        {"phoenix:html", link: :markdown},
+        {"phoenix:liveview", link: :markdown}
+      ]
     ]
   end
 
