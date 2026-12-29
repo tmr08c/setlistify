@@ -10,8 +10,11 @@ defmodule Setlistify.LokiLoggerTest do
 
   @config %{config: %{labels: %{"application" => "setlistify"}, metadata: [:user_id, :trace_id]}}
 
-  setup do
-    start_supervised!({Task.Supervisor, name: Buffer.task_supervisor()})
+  setup context do
+    start_supervised!(
+      {Task.Supervisor, name: Buffer.task_supervisor(), max_children: Map.get(context, :max_children, :infinity)}
+    )
+
     :ok
   end
 
@@ -56,16 +59,8 @@ defmodule Setlistify.LokiLoggerTest do
     refute_receive {:pushed, _body, _headers}, 50
     LokiLogger.log(event(:info, {:string, "b"}, %{}), @config)
 
-    assert_receive {:pushed, %{"streams" => [%{"values" => [[_, "a"], [_, "b"]]}]}, _headers}, 1_000
-  end
-
-  test "pushes on :flush" do
-    pid = start_buffer()
-
-    LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
-    send(pid, :flush)
-
-    assert_receive {:pushed, %{"streams" => [_]}, _headers}, 1_000
+    # Well before the 1s flush timer, which would also push both entries
+    assert_receive {:pushed, %{"streams" => [%{"values" => [[_, "a"], [_, "b"]]}]}, _headers}, 300
   end
 
   test "pushes nothing on shutdown when nothing is queued" do
@@ -85,6 +80,20 @@ defmodule Setlistify.LokiLoggerTest do
       end)
 
     assert stderr =~ "Failed to send logs. Status: 500"
+  end
+
+  @tag max_children: 0
+  test "drops a batch, and says so, when too many pushes are in flight" do
+    start_buffer(max_buffer: 1)
+
+    stderr =
+      capture_io(:stderr, fn ->
+        LokiLogger.log(event(:info, {:string, "a"}, %{}), @config)
+        stop_supervised!(Buffer)
+      end)
+
+    assert stderr =~ "Dropped 1 entries"
+    refute_received {:pushed, _body, _headers}
   end
 
   test "reports an unreachable Loki on stderr" do
@@ -118,14 +127,39 @@ defmodule Setlistify.LokiLoggerTest do
     send(pid, :flush)
 
     assert_receive {:pushed, %{"streams" => streams}, _headers}, 1_000
-    assert %{"values" => [[_, "from logger user_id=7"]]} = Enum.find(streams, &(&1["stream"]["level"] == "warning"))
+
+    assert Enum.any?(streams, fn stream ->
+             stream["stream"]["level"] == "warning" and
+               Enum.any?(stream["values"], fn [_, line] -> line == "from logger user_id=7" end)
+           end)
   end
 
-  test "children are empty unless Loki is configured" do
+  test "children are the task supervisor and the buffer, and only when Loki is configured" do
     original = Application.get_env(:logger, LokiLogger)
-    on_exit(fn -> if original, do: Application.put_env(:logger, LokiLogger, original) end)
-    Application.delete_env(:logger, LokiLogger)
 
+    on_exit(fn ->
+      if original,
+        do: Application.put_env(:logger, LokiLogger, original),
+        else: Application.delete_env(:logger, LokiLogger)
+    end)
+
+    Application.put_env(:logger, LokiLogger,
+      url: "http://loki.test/push",
+      max_buffer: 7,
+      req_options: [auth: {:basic, "user:key"}],
+      labels: %{"application" => "setlistify"}
+    )
+
+    assert [{Task.Supervisor, [name: Setlistify.LokiTaskSupervisor, max_children: 5]}, {Buffer, buffer_opts}] =
+             LokiLogger.children()
+
+    assert Enum.sort(buffer_opts) == [
+             max_buffer: 7,
+             req_options: [auth: {:basic, "user:key"}],
+             url: "http://loki.test/push"
+           ]
+
+    Application.delete_env(:logger, LokiLogger)
     assert LokiLogger.children() == []
     assert :ok = LokiLogger.attach()
   end

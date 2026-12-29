@@ -58,7 +58,8 @@ defmodule Setlistify.LokiLogger do
     message =
       %{level: level, msg: msg, meta: meta}
       |> :logger_formatter.format(%{template: [:msg], single_line: true})
-      |> IO.chardata_to_string()
+      |> :unicode.characters_to_binary()
+      |> valid_binary()
 
     case metadata do
       [] -> message
@@ -66,8 +67,11 @@ defmodule Setlistify.LokiLogger do
     end
   end
 
+  # `:logger` removes a handler that raises, so invalid chardata keeps its valid prefix instead
+  defp valid_binary(binary) when is_binary(binary), do: binary
+  defp valid_binary({_error, valid_prefix, _rest}), do: valid_prefix
+
   defp put_label(labels, _name, nil), do: labels
   defp put_label(labels, name, value) when is_binary(value), do: Map.put(labels, name, value)
-  # `:logger` removes a handler that raises, so a label can't be allowed to crash it
   defp put_label(labels, name, value), do: Map.put(labels, name, inspect(value))
 end

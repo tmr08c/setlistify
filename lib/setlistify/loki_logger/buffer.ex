@@ -4,14 +4,14 @@ defmodule Setlistify.LokiLogger.Buffer do
 
   Full and timed batches are posted from a `Task.Supervisor`, which drops a batch (with a line on
   stderr) when too many posts are already in flight. The final batch on shutdown is posted
-  synchronously, with a short timeout so that it fits inside the child's shutdown window.
+  synchronously, with short connect and receive timeouts so that it fits inside the child's shutdown window.
   """
   use GenServer
 
   @default_url "http://localhost:3100/loki/api/v1/push"
   @default_max_buffer 100
   @flush_interval to_timeout(second: 1)
-  @shutdown_receive_timeout to_timeout(second: 3)
+  @shutdown_options [receive_timeout: to_timeout(second: 2), connect_options: [timeout: to_timeout(second: 2)]]
   @task_supervisor Setlistify.LokiTaskSupervisor
 
   def task_supervisor, do: @task_supervisor
@@ -50,9 +50,11 @@ defmodule Setlistify.LokiLogger.Buffer do
     {:noreply, send_async(state)}
   end
 
+  def handle_info(_message, state), do: {:noreply, state}
+
   @impl true
   def terminate(_reason, %{entries: [_ | _] = entries} = state) do
-    post(state, payload(entries), receive_timeout: @shutdown_receive_timeout)
+    post(state, payload(entries), @shutdown_options)
   end
 
   def terminate(_reason, _state), do: :ok
