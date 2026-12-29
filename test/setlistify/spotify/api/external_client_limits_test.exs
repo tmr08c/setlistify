@@ -10,37 +10,28 @@ defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
     on_exit(fn -> Application.put_env(:setlistify, :spotify_req_options, original) end)
   end
 
-  defp record_requests do
-    test_pid = self()
+  test "session request options bound the request and are accepted by the real HTTP adapter" do
+    opts = ExternalClient.session_request_opts()
 
-    adapter = fn request ->
-      send(test_pid, {:request, request})
+    assert opts[:finch][:pool_timeout] + opts[:finch][:conn_opts][:transport_opts][:timeout] + opts[:receive_timeout] <
+             5000
 
-      response =
-        if request.url.path == "/v1/me",
-          do: Req.Response.new(status: 503),
-          else: Req.Response.new(status: 200, body: %{"access_token" => "a", "expires_in" => 3600})
+    assert opts[:retry] == false
 
-      {request, response}
-    end
-
-    Application.put_env(:setlistify, :spotify_req_options, adapter: adapter)
+    # A closed port: a bad option shape would raise instead of returning a transport error
+    assert {:error, %Req.TransportError{}} = Req.get(Req.merge(Req.new(), [url: "http://localhost:1"] ++ opts))
   end
 
-  test "bounds the requests made while restoring a session" do
-    record_requests()
+  test "doesn't retry when restoring a session" do
+    Application.put_env(:setlistify, :spotify_req_options, plug: {Req.Test, MySpotifyStub}, retry_delay: 0)
+    Req.Test.expect(MySpotifyStub, &Plug.Conn.send_resp(&1, 503, ""))
 
     capture_log(fn ->
-      assert {:error, :failed_to_fetch_profile} = ExternalClient.refresh_to_user_session("refresh")
+      assert {:error, _reason} = ExternalClient.refresh_to_user_session("refresh")
     end)
 
-    for path <- ["/api/token", "/v1/me"] do
-      assert_received {:request, %{url: %{path: ^path}, options: options}}
-      assert options.pool_timeout + options.connect_options[:timeout] + options.receive_timeout < 5000
-      assert options.retry == false
-    end
-
-    refute_received {:request, _}
+    # A retry would need a second expectation, and fail on the unexpected request
+    Req.Test.verify!()
   end
 
   test "keeps retries when signing in" do

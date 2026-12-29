@@ -139,16 +139,13 @@ The Loki configuration is added alongside the Tempo configuration:
 loki_endpoint = System.get_env("GRAFANA_CLOUD_LOKI_ENDPOINT")
 
 if loki_endpoint do
-  config :logger,
-    backends: [:console, Setlistify.LokiLogger]
-
+  # `Setlistify.LokiLogger` is a `:logger` handler: `children/0` starts its buffer and
+  # `attach/0` registers the handler, both from `Setlistify.Application`
   config :logger, Setlistify.LokiLogger,
     url: loki_endpoint,
-    username: grafana_user_id,
-    password: grafana_api_key,
+    req_options: [auth: {:basic, "#{grafana_user_id}:#{grafana_api_key}"}],
     level: :info,
     metadata: [:request_id, :trace_id, :span_id, :user_id],
-    max_buffer: 100,
     labels: %{
       "application" => "setlistify",
       "environment" => config_env() |> to_string(),

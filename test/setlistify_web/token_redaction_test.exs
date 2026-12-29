@@ -10,6 +10,8 @@ defmodule SetlistifyWeb.TokenRedactionTest do
   require OpenTelemetry.Tracer
   require Record
 
+  @moduletag :capture_log
+
   Record.defrecordp(:span, Record.extract(:span, from_lib: "opentelemetry/include/otel_span.hrl"))
 
   setup :set_mox_global
@@ -36,7 +38,7 @@ defmodule SetlistifyWeb.TokenRedactionTest do
   describe "LiveView exception spans" do
     setup do
       :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
-      on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
+      on_exit(fn -> capture_log(fn -> :otel_simple_processor.set_exporter(:none) end) end)
     end
 
     test "leave out the arguments of the failing call", %{conn: conn} do
@@ -138,7 +140,7 @@ defmodule SetlistifyWeb.TokenRedactionTest do
 
   test "the OAuth callback's query string is removed from the request span", %{conn: conn} do
     :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
-    on_exit(fn -> :otel_simple_processor.set_exporter(:none) end)
+    on_exit(fn -> capture_log(fn -> :otel_simple_processor.set_exporter(:none) end) end)
 
     OpenTelemetry.Tracer.with_span "request", %{attributes: %{"url.query": "code=FAKE-CODE&state=FAKE-STATE"}} do
       # Under Cowboy the request runs in a child of the process that owns the span
