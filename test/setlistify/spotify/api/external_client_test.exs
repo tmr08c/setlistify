@@ -88,6 +88,7 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
       end)
     end
 
+    @tag :capture_log
     test "falls back to cover artist when performing artist returns no usable match",
          %{user_session: user_session} do
       Req.Test.expect(MySpotifyStub, fn %{request_path: "/v1/search", query_string: qs} = conn ->

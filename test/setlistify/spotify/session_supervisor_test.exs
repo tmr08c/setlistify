@@ -61,6 +61,7 @@ defmodule Setlistify.Spotify.SessionSupervisorTest do
   end
 
   describe "start_user_token/2 with a running session" do
+    @tag :capture_log
     test "keeps the existing session", %{user_id: user_id, user_session: user_session} do
       {:ok, pid} = SessionSupervisor.start_user_token(user_id, user_session)
 

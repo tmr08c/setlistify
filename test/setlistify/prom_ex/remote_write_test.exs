@@ -71,6 +71,7 @@ defmodule Setlistify.PromEx.RemoteWriteTest do
         start_remote_write(response: Req.Response.new(status: 429))
         assert_receive {:pushed, %{body: body}}, 1_000
         assert_receive {:pushed, %{body: ^body}}, 1_000
+        stop_supervised!(RemoteWrite)
       end)
 
     assert log =~ "retry: got response with status 429"
@@ -92,6 +93,7 @@ defmodule Setlistify.PromEx.RemoteWriteTest do
         start_remote_write(response: Req.Response.new(status: 400, body: "out of order sample"))
         assert_receive {:pushed, _request}, 1_000
         assert_receive {:pushed, _request}, 1_000
+        stop_supervised!(RemoteWrite)
       end)
 
     assert log =~ "Metrics push failed: 400 \"out of order sample\""
@@ -110,7 +112,9 @@ defmodule Setlistify.PromEx.RemoteWriteTest do
       name: :"#{__MODULE__}#{System.unique_integer()}",
       interval: 20,
       labels: %{"job" => "setlistify"},
-      request: [url: "https://prometheus.test/push", adapter: adapter, auth: {:basic, "user:key"}, retry_delay: 0]
+      request:
+        [url: "https://prometheus.test/push", auth: {:basic, "user:key"}, retry_delay: 0] ++
+          Setlistify.ReqAdapter.options(adapter)
     ]
 
     start_supervised!({RemoteWrite, Keyword.merge(defaults, opts)})

@@ -10,7 +10,7 @@ This document outlines the implementation of OpenTelemetry in Setlistify, our El
 - Phase 2 partially completed (trace context in logs)
 - **Grafana Cloud Integration:** 
   - ✅ Traces (Tempo) - Successfully configured and working
-  - ✅ Logs (Loki) - Successfully configured with LokiLogger backend
+  - ✅ Logs (Loki) - Successfully configured with the LokiLogger `:logger` handler
   - ❌ Metrics (Prometheus/Mimir) - Still pending
 
 **Last Updated:** May 28, 2025
@@ -332,16 +332,13 @@ end
 loki_endpoint = System.get_env("GRAFANA_CLOUD_LOKI_ENDPOINT")
 
 if loki_endpoint do
-  config :logger,
-    backends: [:console, Setlistify.LokiLogger]
-
+  # `Setlistify.LokiLogger` is a `:logger` handler: `children/0` starts its buffer and
+  # `attach/0` registers the handler, both from `Setlistify.Application`
   config :logger, Setlistify.LokiLogger,
     url: loki_endpoint,
-    username: grafana_user_id,
-    password: grafana_api_key,
+    req_options: [auth: {:basic, "#{grafana_user_id}:#{grafana_api_key}"}],
     level: :info,
     metadata: [:request_id, :trace_id, :span_id, :user_id],
-    max_buffer: 100,
     labels: %{
       "application" => "setlistify",
       "environment" => config_env() |> to_string(),
@@ -1130,7 +1127,7 @@ The current `:telemetry.span/3` approach provides explicit, flexible instrumenta
 2. ✅ Update production configuration for Tempo (traces) endpoint
 3. ✅ Configure environment variables for Grafana Cloud
 4. ✅ Successfully deployed and validated trace data flow to Grafana Cloud Tempo
-5. ✅ Configure Loki for cloud logging with LokiLogger backend
+5. ✅ Configure Loki for cloud logging with the LokiLogger `:logger` handler
 6. ✅ Add GRAFANA_CLOUD_LOKI_ENDPOINT environment variable support
 7. ✅ Update documentation with Loki configuration details
 

@@ -209,11 +209,9 @@ if use_grafana_cloud do
   if loki_endpoint && loki_user_id do
     config :logger, Setlistify.LokiLogger,
       url: loki_endpoint,
-      username: loki_user_id,
-      password: grafana_api_key,
+      req_options: [auth: {:basic, "#{loki_user_id}:#{grafana_api_key}"}],
       level: :info,
       metadata: [:request_id, :trace_id, :span_id, :user_id],
-      max_buffer: 100,
       labels: %{
         "application" => "setlistify",
         "environment" => config_env(),
@@ -246,6 +244,17 @@ else
     otlp_headers: []
 
   if config_env() != :test do
+    # Local Loki configuration (skipped in test: nothing listens there)
+    config :logger, Setlistify.LokiLogger,
+      url: "http://localhost:3100/loki/api/v1/push",
+      level: :info,
+      metadata: [:request_id, :trace_id, :span_id, :user_id],
+      max_buffer: 50,
+      labels: %{
+        "application" => "setlistify",
+        "environment" => "development"
+      }
+
     config :setlistify, Setlistify.PromEx,
       manual_metrics_start_delay: :no_delay,
       drop_metrics_groups: [],
@@ -261,15 +270,4 @@ else
         path: "/metrics"
       ]
   end
-
-  # Local Loki configuration
-  config :logger, Setlistify.LokiLogger,
-    url: "http://localhost:3100/loki/api/v1/push",
-    level: :info,
-    metadata: [:request_id, :trace_id, :span_id, :user_id],
-    max_buffer: 50,
-    labels: %{
-      "application" => "setlistify",
-      "environment" => "development"
-    }
 end
