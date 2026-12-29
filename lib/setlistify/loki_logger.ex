@@ -40,6 +40,8 @@ defmodule Setlistify.LokiLogger do
   # Handle log events
   def handle_event({level, _gl, {Logger, msg, ts, md}}, state) do
     %{level: min_level} = state
+    # The legacy event format still reports `:warn`, which `Logger` deprecated in favor of `:warning`
+    level = if level == :warn, do: :warning, else: level
 
     if is_nil(min_level) or Logger.compare_levels(level, min_level) != :lt do
       {:ok, buffer_event(level, msg, ts, md, state)}

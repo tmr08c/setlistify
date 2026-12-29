@@ -9,7 +9,7 @@ defmodule Setlistify.Spotify.API.ExternalClient do
   require OpenTelemetry.Tracer
 
   @session_request_opts [
-    pool_timeout: 500,
+    finch: [pool_timeout: 500],
     connect_options: [timeout: 1500],
     receive_timeout: 2500,
     retry: false

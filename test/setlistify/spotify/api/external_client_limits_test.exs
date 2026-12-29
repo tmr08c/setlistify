@@ -24,7 +24,7 @@ defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
       {request, response}
     end
 
-    Application.put_env(:setlistify, :spotify_req_options, adapter: adapter)
+    Application.put_env(:setlistify, :spotify_req_options, Setlistify.ReqAdapter.options(adapter))
   end
 
   test "bounds the requests made while restoring a session" do
@@ -36,7 +36,7 @@ defmodule Setlistify.Spotify.Api.ExternalClientLimitsTest do
 
     for path <- ["/api/token", "/v1/me"] do
       assert_received {:request, %{url: %{path: ^path}, options: options}}
-      assert options.pool_timeout + options.connect_options[:timeout] + options.receive_timeout < 5000
+      assert options.finch[:pool_timeout] + options.connect_options[:timeout] + options.receive_timeout < 5000
       assert options.retry == false
     end
 

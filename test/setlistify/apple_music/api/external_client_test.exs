@@ -137,6 +137,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
       end)
     end
 
+    @tag :capture_log
     test "falls back to cover artist when performing artist returns no usable match" do
       # Performing artist call returns no usable result, cover artist call hits.
       Req.Test.expect(MyAppleMusicStub, fn %{query_string: qs} = conn ->
