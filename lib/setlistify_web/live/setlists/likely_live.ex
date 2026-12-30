@@ -113,22 +113,20 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
                   <span class="w-6 shrink-0 text-right tabular-nums text-gray-400">
                     {first_number(@sets, set_index) + song_index}
                   </span>
-                  <div class="flex grow">
-                    <PlaylistBuilder.song_title
-                      current_scope={@current_scope}
-                      song={song}
-                      song_results={@song_results}
-                      set_index={set_index}
-                      song_index={song_index}
-                    >
-                      <span :if={song[:cover_artist]} class="block text-sm text-gray-400">
-                        {song.cover_artist} cover
-                      </span>
-                    </PlaylistBuilder.song_title>
-                  </div>
+                  <PlaylistBuilder.song_title
+                    current_scope={@current_scope}
+                    song={song}
+                    song_results={@song_results}
+                    set_index={set_index}
+                    song_index={song_index}
+                  >
+                    <span :if={song[:cover_artist]} class="block text-sm text-gray-400">
+                      {song.cover_artist} cover
+                    </span>
+                  </PlaylistBuilder.song_title>
                   <span
                     :if={song.times_played < @likely.show_count}
-                    class="shrink-0 text-sm leading-6 tabular-nums text-gray-400"
+                    class="ml-auto shrink-0 text-sm leading-6 tabular-nums text-gray-400"
                   >
                     {song.times_played} of {@likely.show_count}
                   </span>

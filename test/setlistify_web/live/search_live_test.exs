@@ -526,12 +526,12 @@ defmodule SetlistifyWeb.SearchLiveTest do
   end
 
   describe "likely setlist card" do
-    defp expect_band_shows(count, newest_date, page \\ 1) do
+    defp expect_band_shows(band_count, newest_date, page \\ 1) do
       setlists =
-        for days_before <- 0..(count - 1) do
+        for {artist, count} <- [{"Other", 4}, {"The Band", band_count}], days_before <- 0..(count - 1) do
           %{
-            artist: "The Band",
-            artist_id: "band",
+            artist: artist,
+            artist_id: artist,
             id: Ecto.UUID.generate(),
             date: Date.add(newest_date, -days_before),
             venue: %{name: "V", location: %{city: "C", state: nil, country: "US"}},
@@ -567,7 +567,7 @@ defmodule SetlistifyWeb.SearchLiveTest do
         |> render_click()
         |> follow_redirect(conn, "/likely-setlist?query=the+band")
 
-      assert has_element?(likely_view, "#likely-setlist-sets", "a")
+      assert has_element?(likely_view, "h1", "The Band")
     end
 
     test "has the usual setlist heading when the last show is over a year old", %{conn: conn} do

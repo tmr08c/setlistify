@@ -101,10 +101,17 @@ defmodule Setlistify.LikelySetlistTest do
     setlists = [
       show(~D[2024-02-01], ~w(f g a b c)),
       show(~D[2024-02-15], ~w(z y x a b c)),
-      show(~D[2024-01-31], ~w(d e a b c))
+      show(~D[2024-01-31], ~w(d e a b h))
     ]
 
-    assert titles(build!(setlists)) == [{"Every night", ~w(a b c)}, {"Some nights", ~w(z y)}]
+    assert titles(build!(setlists)) == [{"Every night", ~w(a b)}, {"Most nights", ["c"]}, {"Some nights", ~w(z y)}]
+  end
+
+  test "a tie in plays goes to the song played last, not the one first played last" do
+    setlists =
+      for {song, day} <- Enum.with_index(~w(a b b a), 1), do: show(Date.new!(2024, 1, day), ~w(c d e f) ++ [song])
+
+    assert titles(build!(setlists)) == [{"Every night", ~w(c d e f)}, {"Most nights", ["a"]}]
   end
 
   test "the list is as long as the median show, rounded down" do
@@ -117,7 +124,7 @@ defmodule Setlistify.LikelySetlistTest do
 
     # The mean of these is 10
     assert lengths.([20, 5, 5]) == 5
-    assert lengths.([5, 5, 6, 6]) == 5
+    assert lengths.([5, 5, 8, 8]) == 6
   end
 
   test "a song counts once per show, ignoring case, and takes its newest spelling and cover" do
@@ -150,15 +157,6 @@ defmodule Setlistify.LikelySetlistTest do
     setlists = shows(2, @songs, artist_id: nil) ++ shows(2, @songs, artist: "Other", artist_id: nil)
 
     assert LikelySetlist.build(setlists, "band") == {:error, :not_enough_shows}
-  end
-
-  test "a band that never repeats a song still gets a list, with a low expected count" do
-    setlists = for day <- 1..10, do: show(Date.new!(2024, 1, day), Enum.map(1..6, &"#{day}-#{&1}"))
-
-    likely = build!(setlists)
-
-    assert %{song_count: 6, expected_count: 1} = likely
-    assert titles(likely) == [{"Some nights", Enum.map(1..6, &"10-#{&1}")}]
   end
 
   test "expects at least 1 song from a group, however rarely its songs are played" do

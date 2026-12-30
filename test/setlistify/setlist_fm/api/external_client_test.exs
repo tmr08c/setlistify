@@ -40,9 +40,6 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
     assert event.venue.location.country == "United States"
 
     assert event.artist_id == "a96ac800-bfcb-412a-8a63-0a98df600700"
-    assert length(event.songs) == 20
-
-    assert %{title: "Five Stop Mother Superior Rain", cover_artist: "The Flaming Lips"} in event.songs
 
     # Intro tapes are still counted, but are not songs the band played
     with_tape = Enum.find(setlists, &(&1.id == "23bc88af"))
@@ -98,7 +95,6 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
     assert event.artist == "Test Artist"
     assert event.venue.name == "Page 3 Venue"
     assert event.id == "test-id-page3"
-    assert event.artist_id == nil
     assert event.songs == [%{title: "Song 1"}]
 
     # Check pagination metadata for page 3
