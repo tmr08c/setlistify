@@ -161,7 +161,7 @@ defmodule SetlistifyWeb.SearchLive do
         <% end %>
       </h2>
       <p class="text-emerald-100 mb-5">
-        Learn the {@likely.song_count} songs they're most likely to play, going by their last {@likely.show_count} shows.
+        Learn the songs they've played most at their last {@likely.show_count} shows.
       </p>
       <.link
         navigate={~p"/likely-setlist?#{%{"query" => @query}}"}

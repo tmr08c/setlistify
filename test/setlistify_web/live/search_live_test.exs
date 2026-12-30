@@ -555,7 +555,7 @@ defmodule SetlistifyWeb.SearchLiveTest do
       assert has_element?(
                view,
                "#likely-setlist-card p",
-               "Learn the 5 songs they're most likely to play, going by their last 3 shows."
+               "Learn the songs they've played most at their last 3 shows."
              )
 
       assert has_element?(view, "h2", "Or pick one night")
