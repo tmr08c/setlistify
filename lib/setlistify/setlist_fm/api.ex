@@ -2,8 +2,11 @@ defmodule Setlistify.SetlistFm.API do
   @moduledoc false
   require OpenTelemetry.Tracer
 
+  @type song() :: %{:title => String.t(), optional(:cover_artist) => String.t()}
+
   @type search_result() :: %{
           artist: String.t(),
+          artist_id: String.t() | nil,
           venue: %{
             name: String.t(),
             location: %{
@@ -14,7 +17,8 @@ defmodule Setlistify.SetlistFm.API do
           },
           date: Date.t(),
           id: String.t(),
-          song_count: non_neg_integer()
+          song_count: non_neg_integer(),
+          songs: [song()]
         }
 
   @type pagination() :: %{
@@ -49,7 +53,7 @@ defmodule Setlistify.SetlistFm.API do
   @type set :: %{
           optional(:encore) => integer(),
           name: nil | String.t(),
-          songs: [%{:title => String.t(), optional(:cover_artist) => String.t()}]
+          songs: [song()]
         }
 
   @callback search(String.t(), pos_integer()) :: search_response()

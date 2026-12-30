@@ -39,7 +39,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 01),
              id: setlist_id,
-             song_count: 12
+             song_count: 12,
+             artist_id: nil,
+             songs: []
            }
          ],
          pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -92,7 +94,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 01),
              id: "test-id-1",
-             song_count: 0
+             song_count: 0,
+             artist_id: nil,
+             songs: []
            },
            %{
              artist: "Test Artist",
@@ -102,7 +106,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 02),
              id: "test-id-2",
-             song_count: 15
+             song_count: 15,
+             artist_id: nil,
+             songs: []
            },
            %{
              artist: "Test Artist",
@@ -112,7 +118,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 03),
              id: "test-id-3",
-             song_count: 1
+             song_count: 1,
+             artist_id: nil,
+             songs: []
            }
          ],
          pagination: %{page: 1, total: 3, items_per_page: 20}
@@ -190,7 +198,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id",
-               song_count: 10
+               song_count: 10,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -214,7 +224,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id-acdc",
-               song_count: 15
+               song_count: 15,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -252,7 +264,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id-bjork",
-               song_count: 12
+               song_count: 12,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -276,7 +290,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id-radiohead",
-               song_count: 18
+               song_count: 18,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -303,7 +319,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id",
-               song_count: 10
+               song_count: 10,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 50, items_per_page: 20}
@@ -327,7 +345,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 03),
                id: "test-id-page3",
-               song_count: 12
+               song_count: 12,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 3, total: 50, items_per_page: 20}
@@ -413,7 +433,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "id",
-               song_count: 5
+               song_count: 5,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 2, total: 30, items_per_page: 20}
@@ -459,7 +481,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "id",
-               song_count: 8
+               song_count: 8,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 3, total: 40, items_per_page: 20}
@@ -486,7 +510,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id",
-               song_count: 15
+               song_count: 15,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 2, total: 40, items_per_page: 20}

@@ -41,7 +41,7 @@ defmodule Setlistify.SetlistFm.API.ExternalClient do
             formatted_setlists =
               Enum.map(setlists, fn setlist ->
                 %{
-                  "artist" => %{"name" => artist_name},
+                  "artist" => %{"name" => artist_name} = artist,
                   "eventDate" => date,
                   "id" => id,
                   "venue" => %{
@@ -51,19 +51,17 @@ defmodule Setlistify.SetlistFm.API.ExternalClient do
                   "sets" => %{"set" => sets}
                 } = setlist
 
-                song_count =
-                  sets
-                  |> Enum.flat_map(&Map.get(&1, "song", []))
-                  |> length()
-
+                songs = Enum.flat_map(sets, &Map.get(&1, "song", []))
                 location = build_location(city_data)
 
                 %{
                   artist: artist_name,
+                  artist_id: artist["mbid"],
                   date: format_date(date),
                   id: id,
                   venue: %{name: venue_name, location: location},
-                  song_count: song_count
+                  song_count: length(songs),
+                  songs: for(song <- songs, !song["tape"], do: parse_song(song))
                 }
               end)
 
