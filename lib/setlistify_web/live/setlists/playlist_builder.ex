@@ -2,8 +2,8 @@ defmodule SetlistifyWeb.Setlists.PlaylistBuilder do
   @moduledoc """
   Finds the songs of a setlist on the user's music service and turns them into a playlist.
 
-  A LiveView calls `start/3` from `mount/3`, which assigns `:artist`, `:sets` and `:song_results`, and passes
-  these callbacks on:
+  A LiveView calls `start/3` from `mount/3`, which assigns `:sets` and `:song_results`, and passes these
+  callbacks on:
 
     * `handle_async({set_index, song_index}, result, socket)` to `put_song_result/3`
     * `handle_info(:stop_searches, socket)` to `stop_searches/1`
@@ -24,7 +24,7 @@ defmodule SetlistifyWeb.Setlists.PlaylistBuilder do
   @search_timeout to_timeout(second: 20)
 
   def start(socket, artist, sets) do
-    socket = assign(socket, artist: artist, sets: sets, song_results: %{})
+    socket = assign(socket, sets: sets, song_results: %{})
     current_scope = socket.assigns[:current_scope]
 
     if Scope.authenticated?(current_scope) do

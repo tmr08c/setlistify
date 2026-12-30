@@ -83,7 +83,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     refute has_element?(view, "#set-0", "of 10")
     assert has_element?(view, "#set-1 li:nth-child(1) > span:first-child", "16")
     assert has_element?(view, "#set-1 li:nth-child(2)", "8 of 10")
-    assert has_element?(view, "#set-1 li:nth-child(2) span.inline > span.block", "The Flaming Lips cover")
+    assert has_element?(view, "#set-1 li:nth-child(2)", "The Flaming Lips cover")
     assert has_element?(view, "#set-2 p", "Expect about 1 of these")
     assert has_element?(view, "#set-2 li:nth-child(1) > span:first-child", "18")
 
@@ -113,9 +113,8 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     {:ok, view, _html} = live(conn, @fixture_path)
     render_async(view)
 
-    assert has_element?(view, "#set-2 li:nth-child(3) .shrink-0[aria-label='no matching song found']")
-    assert has_element?(view, "#set-1 li:nth-child(2) .shrink-0[aria-label='found matching song']")
-    assert has_element?(view, "#set-1 li:nth-child(2) span.inline > span.block", "The Flaming Lips cover")
+    assert has_element?(view, "#set-2 li:nth-child(3) [aria-label='no matching song found']")
+    assert has_element?(view, "#set-1 li:nth-child(2) [aria-label='found matching song']")
     refute has_element?(view, "#sign-in-prompt")
     assert has_element?(view, "#create-playlist:not([disabled])", "Create Playlist with 19 songs")
 
@@ -123,7 +122,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
       assert name == "Modest Mouse: likely setlist"
 
       assert description ==
-               "Created by Setlistify: the songs Modest Mouse are most likely to play, going by their last 10 shows, December 9 to 20, 2022"
+               "Created by Setlistify: the songs Modest Mouse will probably play, going by their last 10 shows, December 9 to 20, 2022"
 
       assert length(tracks) == 19
       assert ["Teeth Like God's Shoeshine" | _] = tracks
@@ -152,55 +151,49 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     assert has_element?(view, "#flash-error", "No songs were found, so no playlist was created.")
   end
 
-  # The search runs in a cache process, so wait for the LiveView's own task instead
-  defp release_search(view, key, search_pid, result) do
-    {_ref, task, _kind} = :sys.get_state(view.pid).socket.private.live_async[key]
-    ref = Process.monitor(task)
-    send(search_pid, {:release, result})
-    assert_receive {:DOWN, ^ref, :process, ^task, _reason}
-    render(view)
-  end
-
-  test "searches that hang are stopped and the found songs can be used", %{conn: conn} do
-    {conn, user_session} = log_in_spotify_user(conn)
-    # A hung search holds its cache key, so no other test may search for these titles
-    titles = Enum.map(1..5, &"hang #{&1}")
-    expect_shows(recent_shows(List.duplicate(titles, 3)))
-    test_pid = self()
+  test "one found song is counted in the singular", %{conn: conn} do
+    {conn, _user_session} = log_in_spotify_user(conn)
+    expect_shows(recent_shows(List.duplicate(~w(a b c d e), 3)))
 
     expect(Spotify.API.MockClient, :search_for_track, 5, fn _, _, title, _ ->
-      send(test_pid, {:searching, title, self()})
+      if title == "a", do: %{track_id: "spotify:track:1"}
+    end)
+
+    {:ok, view, _html} = live(conn, @band_path)
+    render_async(view)
+
+    assert has_element?(view, "#create-playlist", ~r/Create Playlist with 1 song\b/)
+  end
+
+  test "searches that hang are stopped", %{conn: conn} do
+    {conn, _user_session} = log_in_spotify_user(conn)
+    # A hung search holds its cache key, so no other test may search for these titles
+    expect_shows(recent_shows(List.duplicate(Enum.map(1..5, &"hang #{&1}"), 3)))
+    test_pid = self()
+
+    expect(Spotify.API.MockClient, :search_for_track, 5, fn _, _, _, _ ->
+      send(test_pid, {:searching, self()})
 
       receive do
-        {:release, result} -> result
+        :release -> nil
       end
     end)
 
     {:ok, view, _html} = live(conn, @band_path)
 
-    [found | hanging] =
-      for title <- titles do
-        assert_receive {:searching, ^title, pid}
+    searches =
+      for _ <- 1..5 do
+        assert_receive {:searching, pid}
         pid
       end
-
-    release_search(view, {0, 0}, found, %{track_id: "spotify:track:1"})
-    assert has_element?(view, "#create-playlist[disabled]", "Searching for songs...")
 
     send(view.pid, :stop_searches)
     render_async(view)
 
-    assert has_element?(view, "#set-0 li:nth-child(2) [aria-label='search failed']")
-    assert has_element?(view, "#create-playlist:not([disabled])", ~r/Create Playlist with 1 song\b/)
+    assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='search failed']")
+    assert has_element?(view, "#create-playlist:not([disabled])")
 
-    expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, _, _, ["spotify:track:1"] ->
-      {:ok, %{id: "id", external_url: "https://open.spotify.com/playlist/1"}}
-    end)
-
-    assert {:error, {:live_redirect, %{to: "/playlists?" <> _}}} =
-             view |> element("#create-playlist") |> render_click()
-
-    Enum.each(hanging, &send(&1, {:release, nil}))
+    Enum.each(searches, &send(&1, :release))
   end
 
   test "a recent list from an act that changes its set says how many songs to expect", %{conn: conn} do

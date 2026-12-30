@@ -12,6 +12,7 @@ defmodule SetlistifyWeb.Setlists.ShowLive do
         {:ok,
          socket
          |> assign(
+           artist: setlist.artist,
            venue_name: setlist.venue.name,
            venue_location: setlist.venue.location,
            date: setlist.date,

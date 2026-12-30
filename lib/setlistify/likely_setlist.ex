@@ -26,6 +26,11 @@ defmodule Setlistify.LikelySetlist do
           sets: [%{name: String.t(), subtitle: String.t(), songs: [song()]}]
         }
 
+  @doc """
+  Builds the likely setlist of one artist in the results: the one whose name matches `query`, ignoring case, or else
+  the one with the most shows. Returns `{:error, :not_enough_shows}` when that artist has fewer than
+  #{@min_shows} shows with at least #{@min_songs} named songs.
+  """
   @spec build([SetlistFm.API.search_result()], String.t()) :: {:ok, t()} | {:error, :not_enough_shows}
   def build(setlists, query) do
     shows =

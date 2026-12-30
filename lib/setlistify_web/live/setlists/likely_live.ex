@@ -41,7 +41,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
     name = "#{likely.artist}: likely setlist"
 
     description =
-      "Created by Setlistify: the songs #{likely.artist} are most likely to play, going by their last #{likely.show_count} shows, #{format_dates(likely)}"
+      "Created by Setlistify: the songs #{likely.artist} will probably play, going by their last #{likely.show_count} shows, #{format_dates(likely)}"
 
     {:noreply, PlaylistBuilder.create_playlist(socket, name, description)}
   end

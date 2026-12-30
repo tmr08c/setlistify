@@ -161,6 +161,14 @@ defmodule Setlistify.LikelySetlistTest do
     assert titles(likely) == [{"Some nights", Enum.map(1..6, &"10-#{&1}")}]
   end
 
+  test "expects at least 1 song from a group, however rarely its songs are played" do
+    likely =
+      build!(for {extra, day} <- Enum.with_index(~w(x y z), 1), do: show(Date.new!(2024, 1, day), ~w(a b c d) ++ [extra]))
+
+    # One song, played at 1 of 3 shows
+    assert [_every, %{name: "Some nights", subtitle: "Expect about 1 of these"}] = likely.sets
+  end
+
   test "out_of_date?/2 is false at exactly one year and true a day later" do
     refute LikelySetlist.out_of_date?(%{last_show: ~D[2023-06-01]}, ~D[2024-06-01])
     assert LikelySetlist.out_of_date?(%{last_show: ~D[2023-05-31]}, ~D[2024-06-01])
