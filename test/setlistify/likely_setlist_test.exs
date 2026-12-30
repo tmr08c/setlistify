@@ -70,7 +70,7 @@ defmodule Setlistify.LikelySetlistTest do
              {"Some nights", ["Edit the Sad Parts", "Night on the Sun", "Breakthrough"]}
            ]
 
-    assert [_, %{songs: [%{times_played: 5}, five_stop]}, %{subtitle: "Expect about 1 of these"}] = likely.sets
+    assert [_, %{songs: [%{times_played: 5}, five_stop]}, %{subtitle: "At fewer than half their shows"}] = likely.sets
     assert %{times_played: 8, cover_artist: "The Flaming Lips"} = five_stop
   end
 
@@ -157,14 +157,6 @@ defmodule Setlistify.LikelySetlistTest do
     setlists = shows(2, @songs, artist_id: nil) ++ shows(2, @songs, artist: "Other", artist_id: nil)
 
     assert LikelySetlist.build(setlists, "band") == {:error, :not_enough_shows}
-  end
-
-  test "expects at least 1 song from a group, however rarely its songs are played" do
-    likely =
-      build!(for {extra, day} <- Enum.with_index(~w(x y z), 1), do: show(Date.new!(2024, 1, day), ~w(a b c d) ++ [extra]))
-
-    # One song, played at 1 of 3 shows
-    assert [_every, %{name: "Some nights", subtitle: "Expect about 1 of these"}] = likely.sets
   end
 
   test "out_of_date?/2 is false at exactly one year and true a day later" do

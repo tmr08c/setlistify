@@ -90,7 +90,7 @@ defmodule Setlistify.LikelySetlist do
       first_show: List.last(shows).date,
       last_show: newest.date,
       song_count: song_count,
-      expected_count: expected_count(songs, show_count),
+      expected_count: round(Enum.sum_by(songs, & &1.times_played) / show_count),
       sets: group_songs(songs, show_count)
     }
   end
@@ -129,13 +129,9 @@ defmodule Setlistify.LikelySetlist do
     for {name, subtitle, [_ | _] = songs} <- [
           {"Every night", "In the order they usually play them", every},
           {"Most nights", "At half their shows or more", most},
-          {"Some nights", "Expect about #{expected_count(some, show_count)} of these", some}
+          {"Some nights", "At fewer than half their shows", some}
         ] do
       %{name: name, subtitle: subtitle, songs: songs |> Enum.sort_by(& &1.position) |> Enum.map(& &1.song)}
     end
-  end
-
-  defp expected_count(songs, show_count) do
-    max(1, round(Enum.sum_by(songs, & &1.times_played) / show_count))
   end
 end

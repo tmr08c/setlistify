@@ -84,7 +84,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     assert has_element?(view, "#set-1 li:nth-child(1) > span:first-child", "16")
     assert has_element?(view, "#set-1 li:nth-child(2)", "8 of 10")
     assert has_element?(view, "#set-1 li:nth-child(2)", "The Flaming Lips cover")
-    assert has_element?(view, "#set-2 p", "Expect about 1 of these")
+    assert has_element?(view, "#set-2 p", "At fewer than half their shows")
     assert has_element?(view, "#set-2 li:nth-child(1) > span:first-child", "18")
 
     assert has_element?(view, "#likely-setlist-shows", "From their last 10 shows, December 9 to 20, 2022")
@@ -181,7 +181,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     Enum.each(searches, &send(&1, :release))
   end
 
-  test "a recent list from an act that changes its set says how many songs to expect", %{conn: conn} do
+  test "a recent list from an act that changes its set says so", %{conn: conn} do
     expect_shows(recent_shows(for show <- 1..3, do: Enum.map(1..5, &"#{show}-#{&1}")))
 
     {:ok, view, _html} = live(conn, @band_path)
@@ -189,7 +189,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     assert has_element?(
              view,
              "#likely-setlist-expected",
-             "They change their set a lot, so expect about 2 of these 5."
+             "They change their set a lot, so you may only hear a few of these."
            )
 
     refute has_element?(view, "#likely-setlist-out-of-date")

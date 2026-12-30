@@ -90,7 +90,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
                 From their last {@likely.show_count} shows, {format_dates(@likely)}
               </p>
               <p :if={@likely.expected_count * 2 < @likely.song_count} id="likely-setlist-expected">
-                They change their set a lot, so expect about {@likely.expected_count} of these {@likely.song_count}.
+                They change their set a lot, so you may only hear a few of these.
               </p>
               <p
                 :if={LikelySetlist.out_of_date?(@likely, Date.utc_today())}
