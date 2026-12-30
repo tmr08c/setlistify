@@ -50,6 +50,10 @@ defmodule SetlistifyWeb.SearchLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/setlists?query=beatles")
 
+    # One show is too few for a likely setlist
+    refute has_element?(view, "#likely-setlist-card")
+    assert has_element?(view, "h2", "Search Results")
+
     # Check that search results are displayed using element selectors
     assert has_element?(view, tid("setlist-#{setlist_id}") <> " h3", "The Beatles")
     assert has_element?(view, tid("setlist-#{setlist_id}"), "Compaq Center")
@@ -68,6 +72,17 @@ defmodule SetlistifyWeb.SearchLiveTest do
     {:ok, view, _html} = live(conn, ~p"/setlists?query=nonexistent")
 
     assert has_element?(view, "p", "No results found")
+  end
+
+  @tag :capture_log
+  test "says when the search fails", %{conn: conn} do
+    # Failures are not cached, so both the static and the connected render search
+    expect(MockClient, :search, 2, fn "beatles", 1 -> {:error, {:api_error, "HTTP 500"}} end)
+
+    {:ok, view, _html} = live(conn, ~p"/setlists?query=beatles")
+
+    assert has_element?(view, "#flash-error", "Unable to search at this time. Please try again later.")
+    assert has_element?(view, "#search-query-results[value='beatles']")
   end
 
   test "search form is pre-filled with query parameter", %{conn: conn} do
@@ -526,9 +541,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
   end
 
   describe "likely setlist card" do
-    defp expect_band_shows(band_count, newest_date, page \\ 1) do
+    defp expect_band_shows(newest_date, page \\ 1) do
       setlists =
-        for {artist, count} <- [{"Other", 4}, {"The Band", band_count}], days_before <- 0..(count - 1) do
+        for {artist, count} <- [{"Other", 4}, {"The Band", 3}], days_before <- 0..(count - 1) do
           %{
             artist: artist,
             artist_id: artist,
@@ -546,7 +561,7 @@ defmodule SetlistifyWeb.SearchLiveTest do
     end
 
     test "is above the results on page 1 and opens the list without searching again", %{conn: conn} do
-      expect_band_shows(3, Date.utc_today())
+      expect_band_shows(Date.utc_today())
 
       {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band")
 
@@ -571,22 +586,20 @@ defmodule SetlistifyWeb.SearchLiveTest do
     end
 
     test "has the usual setlist heading when the last show is over a year old", %{conn: conn} do
-      expect_band_shows(3, Date.shift(Date.utc_today(), year: -2))
+      expect_band_shows(Date.shift(Date.utc_today(), year: -2))
 
       {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band")
 
       assert has_element?(view, "#likely-setlist-card h2", "The Band's usual setlist")
     end
 
-    for {reason, count, page} <- [{"on page 2", 3, 2}, {"with too few shows", 2, 1}] do
-      test "is not shown #{reason}", %{conn: conn} do
-        expect_band_shows(unquote(count), Date.utc_today(), unquote(page))
+    test "is not shown on page 2", %{conn: conn} do
+      expect_band_shows(Date.utc_today(), 2)
 
-        {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band&page=#{unquote(page)}")
+      {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band&page=2")
 
-        refute has_element?(view, "#likely-setlist-card")
-        assert has_element?(view, "h2", "Search Results")
-      end
+      refute has_element?(view, "#likely-setlist-card")
+      assert has_element?(view, "h2", "Search Results")
     end
   end
 end

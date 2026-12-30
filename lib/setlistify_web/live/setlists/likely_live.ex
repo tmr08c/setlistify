@@ -23,7 +23,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
       {:error, reason} when reason in [:not_found, :not_enough_shows] ->
         {:ok, assign(socket, :message, "We couldn't find enough recent setlists to say what they'll probably play.")}
 
-      {:error, reason} ->
+      {:error, {:api_error, reason}} ->
         Logger.warning("Failed to search setlists: #{inspect(reason)}")
         {:ok, assign(socket, :message, "Unable to search at this time. Please try again later.")}
     end
@@ -89,7 +89,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
               <p id="likely-setlist-shows">
                 From their last {@likely.show_count} shows, {format_dates(@likely)}
               </p>
-              <p :if={@likely.expected_count * 2 < @likely.song_count} id="likely-setlist-expected">
+              <p :if={@likely.varied?} id="likely-setlist-varied">
                 They change their set a lot, so you may only hear a few of these.
               </p>
               <p
@@ -154,7 +154,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
   defp button_label(sets, song_results) do
     case sets |> PlaylistBuilder.track_ids(song_results) |> length() do
       0 -> "Create Playlist"
-      count -> "Create Playlist with " <> ngettext("1 song", "%{count} songs", count)
+      count -> ngettext("Create Playlist with 1 song", "Create Playlist with %{count} songs", count)
     end
   end
 

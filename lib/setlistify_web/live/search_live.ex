@@ -8,16 +8,6 @@ defmodule SetlistifyWeb.SearchLive do
   require Logger
   require OpenTelemetry.Tracer
 
-  def mount(_params, _session, socket) do
-    {:ok,
-     assign(socket,
-       setlists: [],
-       likely: nil,
-       query_params: %{},
-       pagination: nil
-     )}
-  end
-
   def handle_params(%{"query" => query} = params, _uri, socket) when is_binary(query) and byte_size(query) > 0 do
     case String.trim(query) do
       "" ->
@@ -32,37 +22,19 @@ defmodule SetlistifyWeb.SearchLive do
             {"page", page}
           ])
 
+          socket = assign(socket, setlists: [], likely: nil, pagination: nil, query_params: params)
+
           case Setlistify.SetlistFm.API.search(trimmed_query, page) do
             {:ok, %{setlists: setlists, pagination: pagination}} ->
-              {:noreply,
-               assign(socket,
-                 setlists: setlists,
-                 likely: likely_setlist(setlists, trimmed_query, page),
-                 pagination: pagination,
-                 query_params: params
-               )}
+              likely = likely_setlist(setlists, trimmed_query, page)
+              {:noreply, assign(socket, setlists: setlists, likely: likely, pagination: pagination)}
 
             {:error, :not_found} ->
-              {:noreply,
-               assign(socket,
-                 setlists: [],
-                 likely: nil,
-                 pagination: nil,
-                 query_params: params
-               )}
+              {:noreply, socket}
 
             {:error, {:api_error, reason}} ->
               Logger.warning("Failed to search setlists: #{inspect(reason)}")
-
-              {:noreply,
-               socket
-               |> put_flash(:error, "Unable to search at this time. Please try again later.")
-               |> assign(
-                 setlists: [],
-                 likely: nil,
-                 pagination: nil,
-                 query_params: params
-               )}
+              {:noreply, put_flash(socket, :error, "Unable to search at this time. Please try again later.")}
           end
         end
     end

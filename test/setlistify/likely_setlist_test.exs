@@ -40,8 +40,7 @@ defmodule Setlistify.LikelySetlistTest do
     assert %{
              artist: "Modest Mouse",
              show_count: 10,
-             song_count: 20,
-             expected_count: 18,
+             varied?: false,
              first_show: ~D[2022-12-09],
              last_show: ~D[2022-12-20]
            } = likely
@@ -77,7 +76,7 @@ defmodule Setlistify.LikelySetlistTest do
   test "needs 3 shows with at least 5 named songs" do
     short = [
       show(~D[2024-02-01], ~w(a b c d)),
-      show(~D[2024-02-02], ["a", "b", "c", "d", "", nil]),
+      show(~D[2024-02-02], ["a", "b", "c", "d", ""]),
       show(~D[2024-02-03], [])
     ]
 
@@ -119,7 +118,7 @@ defmodule Setlistify.LikelySetlistTest do
       setlists =
         for {count, day} <- Enum.with_index(counts, 1), do: show(Date.new!(2024, 1, day), Enum.map(1..count, &"#{&1}"))
 
-      build!(setlists).song_count
+      Enum.sum_by(build!(setlists).sets, &length(&1.songs))
     end
 
     # The mean of these is 10
@@ -140,17 +139,17 @@ defmodule Setlistify.LikelySetlistTest do
     assert length(songs) == 5
   end
 
-  test "prefers the artist whose name matches the search, ignoring case, to one with more shows" do
-    tribute = shows(4, @songs, artist: "The Band Tribute", artist_id: "tribute")
+  test "picks the artist whose name matches the search, or else the one with the most shows" do
+    other = &shows(&1, @songs, artist: "Other", artist_id: nil)
+    move = fn shows, days -> Enum.map(shows, &%{&1 | date: Date.add(&1.date, days)}) end
+    namesake = 3 |> shows(@songs, artist_id: "namesake") |> move.(7)
 
-    assert %{artist: "The Band", show_count: 3} = build!(tribute ++ shows(3), "THE BAND")
-  end
+    assert %{artist: "The Band", show_count: 4} = build!(other.(5) ++ namesake ++ shows(4), "THE BAND")
+    assert %{artist: "Other"} = build!(move.(shows(3), 7) ++ other.(4), "band")
 
-  test "otherwise takes the artist with the most shows, also between two with the same name" do
-    namesake = shows(3, @songs, artist_id: "namesake")
-
-    assert build!(namesake ++ shows(4), "the band").show_count == 4
-    assert build!(shows(3, @songs, artist: "Other", artist_id: "other") ++ shows(4), "band").artist == "The Band"
+    # A tie goes to the artist who played last
+    assert %{artist: "Other"} = build!(move.(other.(3), 7) ++ shows(3), "band")
+    assert %{artist: "The Band"} = build!(move.(shows(3), 7) ++ other.(3), "band")
   end
 
   test "keeps different artists without an id apart" do

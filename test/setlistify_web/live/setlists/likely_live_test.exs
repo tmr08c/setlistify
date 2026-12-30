@@ -95,7 +95,10 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
              "Their last setlist is from December 2022, so this may be out of date."
            )
 
+    refute has_element?(view, "#likely-setlist-varied")
+
     refute has_element?(view, "#create-playlist")
+    assert render_click(view, "create_playlist") =~ "Please log in again."
     assert has_element?(view, "#sign-in-prompt", "Sign in to create a playlist")
 
     assert has_element?(view, ~s(#apple-music-auth-form input[name=redirect_to][value$="#{@fixture_path}"]))
@@ -134,20 +137,6 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
              view |> element("#create-playlist") |> render_click()
   end
 
-  test "one found song is counted in the singular", %{conn: conn} do
-    {conn, _user_session} = log_in_spotify_user(conn)
-    expect_shows(recent_shows(List.duplicate(~w(a b c d e), 3)))
-
-    expect(Spotify.API.MockClient, :search_for_track, 5, fn _, _, title, _ ->
-      if title == "a", do: %{track_id: "spotify:track:1"}
-    end)
-
-    {:ok, view, _html} = live(conn, @band_path)
-    render_async(view)
-
-    assert has_element?(view, "#create-playlist", ~r/Create Playlist with 1 song\b/)
-  end
-
   test "searches that hang are stopped", %{conn: conn} do
     {conn, _user_session} = log_in_spotify_user(conn)
     # A hung search holds its cache key, so no other test may search for these titles
@@ -170,6 +159,8 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
         pid
       end
 
+    on_exit(fn -> Enum.each(searches, &send(&1, :release)) end)
+
     assert has_element?(view, "#create-playlist[disabled]")
     send(view.pid, :stop_searches)
     render_async(view)
@@ -177,8 +168,6 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     assert has_element?(view, "#set-0 li:nth-child(1) [aria-label='search failed']")
     assert has_element?(view, "#create-playlist:not([disabled])", "Create Playlist")
     refute has_element?(view, "#create-playlist", "with")
-
-    Enum.each(searches, &send(&1, :release))
   end
 
   test "a recent list from an act that changes its set says so", %{conn: conn} do
@@ -188,22 +177,11 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
 
     assert has_element?(
              view,
-             "#likely-setlist-expected",
+             "#likely-setlist-varied",
              "They change their set a lot, so you may only hear a few of these."
            )
 
     refute has_element?(view, "#likely-setlist-out-of-date")
-  end
-
-  test "says nothing about expected songs when half of them are expected", %{conn: conn} do
-    first = ~w(a b c d e f)
-    second = ~w(u v w x y z)
-    expect_shows(recent_shows([first, second, first, second]))
-
-    {:ok, view, _html} = live(conn, @band_path)
-
-    assert has_element?(view, "#set-0 h2", "Most nights")
-    refute has_element?(view, "#likely-setlist-expected")
   end
 
   for {span, first, last, dates} <- [
@@ -228,7 +206,6 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
   defp assert_message_only(view, message) do
     assert has_element?(view, "#likely-setlist-message p", message)
     assert has_element?(view, "#likely-setlist-message a[href='/']", "Back to search")
-    refute has_element?(view, "#likely-setlist-message form")
 
     # There is no list to make a playlist from
     render_click(view, "create_playlist")

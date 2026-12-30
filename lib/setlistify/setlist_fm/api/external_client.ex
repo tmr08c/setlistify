@@ -192,7 +192,7 @@ defmodule Setlistify.SetlistFm.API.ExternalClient do
   end
 
   defp parse_song(song) do
-    base = %{title: Map.get(song, "name")}
+    base = %{title: song["name"] || ""}
 
     case get_in(song, ["cover", "name"]) do
       nil -> base

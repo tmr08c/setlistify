@@ -21,8 +21,7 @@ defmodule Setlistify.LikelySetlist do
           show_count: pos_integer(),
           first_show: Date.t(),
           last_show: Date.t(),
-          song_count: pos_integer(),
-          expected_count: pos_integer(),
+          varied?: boolean(),
           sets: [%{name: String.t(), subtitle: String.t(), songs: [song()]}]
         }
 
@@ -44,36 +43,28 @@ defmodule Setlistify.LikelySetlist do
     if length(shows) < @min_shows, do: {:error, :not_enough_shows}, else: {:ok, from_shows(shows)}
   end
 
-  @doc """
-  Whether the last show is more than a year before `today`.
-  """
   @spec out_of_date?(t(), Date.t()) :: boolean()
   def out_of_date?(%{last_show: last_show}, today), do: Date.before?(last_show, Date.shift(today, year: -1))
 
-  defp by_one_artist([], _query), do: []
-
+  # Artists are told apart by name too, because artist_id can be nil. The newest show, listed first, settles a tie.
   defp by_one_artist(setlists, query) do
     name = String.downcase(query)
 
-    candidates =
-      case Enum.filter(setlists, &(String.downcase(&1.artist) == name)) do
-        [] -> setlists
-        named -> named
-      end
-
-    show_counts = Enum.frequencies_by(candidates, &artist_key/1)
-    key = candidates |> Enum.max_by(&show_counts[artist_key(&1)]) |> artist_key()
-
-    Enum.filter(setlists, &(artist_key(&1) == key))
+    setlists
+    |> Enum.group_by(&{&1.artist_id, &1.artist})
+    |> Map.values()
+    |> Enum.max_by(
+      fn [newest | _] = shows ->
+        {String.downcase(newest.artist) == name, length(shows), Date.to_gregorian_days(newest.date)}
+      end,
+      fn -> [] end
+    )
   end
-
-  # The name is part of the key because artist_id can be nil
-  defp artist_key(setlist), do: {setlist.artist_id, setlist.artist}
 
   # setlist.fm lists songs nobody recognised without a name
   defp playable_songs(songs) do
     songs
-    |> Enum.reject(&(&1.title in [nil, ""]))
+    |> Enum.reject(&(&1.title == ""))
     |> Enum.uniq_by(&song_key/1)
   end
 
@@ -89,8 +80,8 @@ defmodule Setlistify.LikelySetlist do
       show_count: show_count,
       first_show: List.last(shows).date,
       last_show: newest.date,
-      song_count: song_count,
-      expected_count: round(Enum.sum_by(songs, & &1.times_played) / show_count),
+      # An average show has fewer than half of these songs
+      varied?: Enum.sum_by(songs, & &1.times_played) * 2 < song_count * show_count,
       sets: group_songs(songs, show_count)
     }
   end
