@@ -39,7 +39,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 01),
              id: setlist_id,
-             song_count: 12
+             song_count: 12,
+             artist_id: nil,
+             songs: []
            }
          ],
          pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -47,6 +49,10 @@ defmodule SetlistifyWeb.SearchLiveTest do
     end)
 
     {:ok, view, _html} = live(conn, ~p"/setlists?query=beatles")
+
+    # One show is too few for a likely setlist
+    refute has_element?(view, "#likely-setlist-card")
+    assert has_element?(view, "h2", "Search Results")
 
     # Check that search results are displayed using element selectors
     assert has_element?(view, tid("setlist-#{setlist_id}") <> " h3", "The Beatles")
@@ -66,6 +72,17 @@ defmodule SetlistifyWeb.SearchLiveTest do
     {:ok, view, _html} = live(conn, ~p"/setlists?query=nonexistent")
 
     assert has_element?(view, "p", "No results found")
+  end
+
+  @tag :capture_log
+  test "says when the search fails", %{conn: conn} do
+    # Failures are not cached, so both the static and the connected render search
+    expect(MockClient, :search, 2, fn "beatles", 1 -> {:error, {:api_error, "HTTP 500"}} end)
+
+    {:ok, view, _html} = live(conn, ~p"/setlists?query=beatles")
+
+    assert has_element?(view, "#flash-error", "Unable to search at this time. Please try again later.")
+    assert has_element?(view, "#search-query-results[value='beatles']")
   end
 
   test "search form is pre-filled with query parameter", %{conn: conn} do
@@ -92,7 +109,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 01),
              id: "test-id-1",
-             song_count: 0
+             song_count: 0,
+             artist_id: nil,
+             songs: []
            },
            %{
              artist: "Test Artist",
@@ -102,7 +121,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 02),
              id: "test-id-2",
-             song_count: 15
+             song_count: 15,
+             artist_id: nil,
+             songs: []
            },
            %{
              artist: "Test Artist",
@@ -112,7 +133,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
              },
              date: Date.new!(2023, 01, 03),
              id: "test-id-3",
-             song_count: 1
+             song_count: 1,
+             artist_id: nil,
+             songs: []
            }
          ],
          pagination: %{page: 1, total: 3, items_per_page: 20}
@@ -190,7 +213,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id",
-               song_count: 10
+               song_count: 10,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -214,7 +239,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id-acdc",
-               song_count: 15
+               song_count: 15,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -252,7 +279,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id-bjork",
-               song_count: 12
+               song_count: 12,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -276,7 +305,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id-radiohead",
-               song_count: 18
+               song_count: 18,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 1, items_per_page: 20}
@@ -303,7 +334,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id",
-               song_count: 10
+               song_count: 10,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 1, total: 50, items_per_page: 20}
@@ -327,7 +360,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 03),
                id: "test-id-page3",
-               song_count: 12
+               song_count: 12,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 3, total: 50, items_per_page: 20}
@@ -413,7 +448,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "id",
-               song_count: 5
+               song_count: 5,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 2, total: 30, items_per_page: 20}
@@ -459,7 +496,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "id",
-               song_count: 8
+               song_count: 8,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 3, total: 40, items_per_page: 20}
@@ -486,7 +525,9 @@ defmodule SetlistifyWeb.SearchLiveTest do
                },
                date: Date.new!(2023, 01, 01),
                id: "test-id",
-               song_count: 15
+               song_count: 15,
+               artist_id: nil,
+               songs: []
              }
            ],
            pagination: %{page: 2, total: 40, items_per_page: 20}
@@ -496,6 +537,69 @@ defmodule SetlistifyWeb.SearchLiveTest do
       {:ok, view, _html} = live(conn, "/setlists?query=#{URI.encode(unicode_query)}&page=2")
       assert has_element?(view, tid("setlist-test-id") <> " h3", "Sigur Rós")
       assert has_element?(view, tid("setlist-test-id"), "Harpa")
+    end
+  end
+
+  describe "likely setlist card" do
+    defp expect_band_shows(newest_date, page \\ 1) do
+      setlists =
+        for {artist, count} <- [{"Other", 4}, {"The Band", 3}], days_before <- 0..(count - 1) do
+          %{
+            artist: artist,
+            artist_id: artist,
+            id: Ecto.UUID.generate(),
+            date: Date.add(newest_date, -days_before),
+            venue: %{name: "V", location: %{city: "C", state: nil, country: "US"}},
+            song_count: 5,
+            songs: Enum.map(~w(a b c d e), &%{title: &1})
+          }
+        end
+
+      expect(MockClient, :search, 1, fn "the band", ^page ->
+        {:ok, %{setlists: setlists, pagination: %{page: page, total: 40, items_per_page: 20}}}
+      end)
+    end
+
+    test "is above the results on page 1 and opens the list without searching again", %{conn: conn} do
+      expect_band_shows(Date.utc_today())
+
+      {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band")
+
+      assert has_element?(view, "#likely-setlist-card h2", "Seeing The Band soon?")
+
+      assert has_element?(
+               view,
+               "#likely-setlist-card p",
+               "Learn the songs they've played most at their last 3 shows."
+             )
+
+      assert has_element?(view, "h2", "Or pick one night")
+      refute has_element?(view, "h2", "Search Results")
+
+      {:ok, likely_view, _html} =
+        view
+        |> element("#likely-setlist-card a", "See the likely setlist")
+        |> render_click()
+        |> follow_redirect(conn, "/likely-setlist?query=the+band")
+
+      assert has_element?(likely_view, "h1", "The Band")
+    end
+
+    test "has the usual setlist heading when the last show is over a year old", %{conn: conn} do
+      expect_band_shows(Date.shift(Date.utc_today(), year: -2))
+
+      {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band")
+
+      assert has_element?(view, "#likely-setlist-card h2", "The Band's usual setlist")
+    end
+
+    test "is not shown on page 2", %{conn: conn} do
+      expect_band_shows(Date.utc_today(), 2)
+
+      {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band&page=2")
+
+      refute has_element?(view, "#likely-setlist-card")
+      assert has_element?(view, "h2", "Search Results")
     end
   end
 end

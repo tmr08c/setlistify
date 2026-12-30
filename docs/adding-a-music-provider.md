@@ -455,11 +455,14 @@ instead of exchanging a code.
 
 ## Step 15: Add sign-in UI
 
-In `lib/setlistify_web/live/setlists/show_live.ex`:
+In `lib/setlistify_web/live/setlists/playlist_builder.ex`:
 
 - Add a `provider/1` clause so the redirect after playlist creation resolves the correct
   provider string: `defp provider(%Tidal.UserSession{}), do: "tidal"`
-- Add a sign-in link in the render template:
+
+In `lib/setlistify_web/components/layouts/app.html.heex`:
+
+- Add a sign-in link to the header:
   `<.link navigate={~p"/signin/tidal?redirect_to=#{@redirect_to}"}>Sign in with Tidal</.link>`
 
 In `lib/setlistify_web/live/playlists/show_live.ex`, add a `handle_params/3` clause for
@@ -532,7 +535,8 @@ Work through these in order:
 - [ ] `lib/setlistify_web/controllers/user_auth.ex` — preserve new session fields in `auth_user/2`
 - [ ] `lib/setlistify_web/router.ex` — add `RestoreTidalToken` to browser pipeline; add routes if needed
 - [ ] `lib/setlistify_web/controllers/oauth_callback_controller.ex` — `sign_in/2`, `new/2`, `sign_out/2` clauses
-- [ ] `lib/setlistify_web/live/setlists/show_live.ex` — `provider/1` clause, sign-in link
+- [ ] `lib/setlistify_web/live/setlists/playlist_builder.ex` — `provider/1` clause
+- [ ] `lib/setlistify_web/components/layouts/app.html.heex` — sign-in link
 - [ ] `lib/setlistify_web/live/playlists/show_live.ex` — `handle_params/3` clause for provider
 - [ ] `lib/setlistify/application.ex` — `DeveloperTokenManager` if needed (Step 16)
 - [ ] `.env` / `config/runtime.exs` — environment variables

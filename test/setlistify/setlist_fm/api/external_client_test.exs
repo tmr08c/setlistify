@@ -39,6 +39,13 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
     assert event.venue.location.state == "DC"
     assert event.venue.location.country == "United States"
 
+    assert event.artist_id == "a96ac800-bfcb-412a-8a63-0a98df600700"
+
+    # Intro tapes are still counted, but are not songs the band played
+    with_tape = Enum.find(setlists, &(&1.id == "23bc88af"))
+    assert with_tape.song_count == 23
+    assert length(with_tape.songs) == 22
+
     # Check pagination metadata
     assert pagination.page == 1
     assert pagination.total == 1419
@@ -88,6 +95,7 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
     assert event.artist == "Test Artist"
     assert event.venue.name == "Page 3 Venue"
     assert event.id == "test-id-page3"
+    assert event.songs == [%{title: "Song 1"}]
 
     # Check pagination metadata for page 3
     assert pagination.page == 3

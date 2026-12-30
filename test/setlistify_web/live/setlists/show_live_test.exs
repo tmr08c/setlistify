@@ -76,6 +76,18 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     assert has_element?(view, "#set-2", "encore song2")
   end
 
+  for {reason, message} <- [
+        {:not_found, "Setlist not found"},
+        {:network_error, "Failed to load setlist. Please try again."}
+      ] do
+    test "goes home with a message when loading a setlist fails with #{reason}", %{conn: conn} do
+      expect(MockClient, :get_setlist, fn _id -> {:error, unquote(reason)} end)
+
+      assert {:error, {:live_redirect, %{to: "/", flash: %{"error" => unquote(message)}}}} =
+               live(conn, ~p"/setlist/#{Ecto.UUID.generate()}")
+    end
+  end
+
   test "displays venue location when viewing a setlist", %{conn: conn} do
     setlist_id = Ecto.UUID.generate()
 

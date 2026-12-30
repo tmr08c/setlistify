@@ -2,19 +2,11 @@ defmodule SetlistifyWeb.SearchLive do
   @moduledoc false
   use SetlistifyWeb, :live_view
 
+  alias Setlistify.LikelySetlist
   alias SetlistifyWeb.Components.SearchFormComponent
 
   require Logger
   require OpenTelemetry.Tracer
-
-  def mount(_params, _session, socket) do
-    {:ok,
-     assign(socket,
-       setlists: [],
-       query_params: %{},
-       pagination: nil
-     )}
-  end
 
   def handle_params(%{"query" => query} = params, _uri, socket) when is_binary(query) and byte_size(query) > 0 do
     case String.trim(query) do
@@ -30,34 +22,19 @@ defmodule SetlistifyWeb.SearchLive do
             {"page", page}
           ])
 
+          socket = assign(socket, setlists: [], likely: nil, pagination: nil, query_params: params)
+
           case Setlistify.SetlistFm.API.search(trimmed_query, page) do
             {:ok, %{setlists: setlists, pagination: pagination}} ->
-              {:noreply,
-               assign(socket,
-                 setlists: setlists,
-                 pagination: pagination,
-                 query_params: params
-               )}
+              likely = likely_setlist(setlists, trimmed_query, page)
+              {:noreply, assign(socket, setlists: setlists, likely: likely, pagination: pagination)}
 
             {:error, :not_found} ->
-              {:noreply,
-               assign(socket,
-                 setlists: [],
-                 pagination: nil,
-                 query_params: params
-               )}
+              {:noreply, socket}
 
             {:error, {:api_error, reason}} ->
               Logger.warning("Failed to search setlists: #{inspect(reason)}")
-
-              {:noreply,
-               socket
-               |> put_flash(:error, "Unable to search at this time. Please try again later.")
-               |> assign(
-                 setlists: [],
-                 pagination: nil,
-                 query_params: params
-               )}
+              {:noreply, put_flash(socket, :error, "Unable to search at this time. Please try again later.")}
           end
         end
     end
@@ -88,7 +65,12 @@ defmodule SetlistifyWeb.SearchLive do
           />
         </div>
 
-        <h2 class="text-3xl font-bold text-center mb-12">Search Results</h2>
+        <%= if @likely do %>
+          <.likely_setlist_card likely={@likely} query={@query_params["query"]} />
+          <h2 class="text-xl font-bold mb-6">Or pick one night</h2>
+        <% else %>
+          <h2 class="text-3xl font-bold text-center mb-12">Search Results</h2>
+        <% end %>
 
         <%= if @setlists == [] do %>
           <p class="text-center text-gray-400 text-lg">No results found</p>
@@ -124,6 +106,42 @@ defmodule SetlistifyWeb.SearchLive do
         <% end %>
       </.section_container>
     </Layouts.app>
+    """
+  end
+
+  # The rule needs the newest shows, which are on page 1
+  defp likely_setlist(setlists, query, 1) do
+    case LikelySetlist.build(setlists, query) do
+      {:ok, likely} -> likely
+      {:error, :not_enough_shows} -> nil
+    end
+  end
+
+  defp likely_setlist(_setlists, _query, _page), do: nil
+
+  attr :likely, :map, required: true
+  attr :query, :string, required: true
+
+  defp likely_setlist_card(assigns) do
+    ~H"""
+    <section id="likely-setlist-card" class="max-w-lg mx-auto mb-10 rounded-xl bg-emerald-800 p-5">
+      <h2 class="text-2xl font-bold mb-2">
+        <%= if LikelySetlist.out_of_date?(@likely, Date.utc_today()) do %>
+          {@likely.artist}'s usual setlist
+        <% else %>
+          Seeing {@likely.artist} soon?
+        <% end %>
+      </h2>
+      <p class="text-emerald-100 mb-5">
+        Learn the songs they've played most at their last {@likely.show_count} shows.
+      </p>
+      <.link
+        navigate={~p"/likely-setlist?#{%{"query" => @query}}"}
+        class="flex min-h-12 items-center justify-center rounded-full bg-emerald-400 hover:bg-emerald-300 px-6 font-semibold text-black transition-colors"
+      >
+        See the likely setlist
+      </.link>
+    </section>
     """
   end
 
