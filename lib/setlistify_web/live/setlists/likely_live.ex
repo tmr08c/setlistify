@@ -38,7 +38,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLive do
 
   def handle_event("create_playlist", _params, socket) do
     likely = socket.assigns.likely
-    name = "#{likely.artist}: likely setlist"
+    name = "#{likely.artist}: Likely Setlist (as of #{likely.last_show})"
 
     description =
       "Created by Setlistify: the songs #{likely.artist} will probably play, going by their last #{likely.show_count} shows, #{format_dates(likely)}"

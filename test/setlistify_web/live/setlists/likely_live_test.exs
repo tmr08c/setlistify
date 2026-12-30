@@ -122,7 +122,7 @@ defmodule SetlistifyWeb.Setlists.LikelyLiveTest do
     assert has_element?(view, "#create-playlist:not([disabled])", "Create Playlist with 19 songs")
 
     expect(Spotify.API.MockClient, :create_playlist, fn ^user_session, name, description, tracks ->
-      assert name == "Modest Mouse: likely setlist"
+      assert name == "Modest Mouse: Likely Setlist (as of 2022-12-20)"
 
       assert description ==
                "Created by Setlistify: the songs Modest Mouse will probably play, going by their last 10 shows, December 9 to 20, 2022"
