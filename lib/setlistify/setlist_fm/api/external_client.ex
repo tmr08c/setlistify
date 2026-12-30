@@ -7,18 +7,18 @@ defmodule Setlistify.SetlistFm.API.ExternalClient do
 
   @root_endpoint "https://api.setlist.fm/rest/1.0"
 
-  def search(query, page, endpoint \\ @root_endpoint) do
+  def search(query, page) do
     OpenTelemetry.Tracer.with_span "Setlistify.SetlistFm.API.ExternalClient.search" do
       OpenTelemetry.Tracer.set_attributes([
         {"peer.service", "setlist_fm"},
         {"setlist_fm.operation", "search"},
         {"setlist_fm.search.query", query},
         {"setlist_fm.search.page", page},
-        {"http.url", "#{endpoint}/search/setlists"}
+        {"http.url", "#{@root_endpoint}/search/setlists"}
       ])
 
       response =
-        Req.get!(request(endpoint),
+        Req.get!(request(),
           url: "/search/setlists",
           params: %{"artistName" => query, "p" => page}
         )
@@ -116,16 +116,16 @@ defmodule Setlistify.SetlistFm.API.ExternalClient do
       {:error, {:api_error, error}}
   end
 
-  def get_setlist(id, endpoint \\ @root_endpoint) do
+  def get_setlist(id) do
     OpenTelemetry.Tracer.with_span "Setlistify.SetlistFm.API.ExternalClient.get_setlist" do
       OpenTelemetry.Tracer.set_attributes([
         {"peer.service", "setlist_fm"},
         {"setlist_fm.operation", "get_setlist"},
         {"setlist_fm.setlist.id", id},
-        {"http.url", "#{endpoint}/setlist/#{id}"}
+        {"http.url", "#{@root_endpoint}/setlist/#{id}"}
       ])
 
-      response = Req.get!(request(endpoint), url: "/setlist/#{id}")
+      response = Req.get!(request(), url: "/setlist/#{id}")
 
       OpenTelemetry.Tracer.set_attributes([
         {"http.status_code", response.status}
@@ -200,11 +200,11 @@ defmodule Setlistify.SetlistFm.API.ExternalClient do
     end
   end
 
-  defp request(endpoint) do
+  defp request do
     api_key = Application.fetch_env!(:setlistify, :setlist_fm_api_key)
 
     default_opts = [
-      base_url: endpoint,
+      base_url: @root_endpoint,
       headers: %{"x-api-key" => api_key, "Accept" => "application/json"}
     ]
 

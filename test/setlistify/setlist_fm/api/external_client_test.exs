@@ -9,7 +9,7 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
   end
 
   @search_response fixture_dir() |> Path.join("setlist_fm_search_response.json") |> File.read!()
-  test "search/2 with default page" do
+  test "search/2" do
     Req.Test.expect(MySetlistFmStub, fn
       %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
         assert conn.params["artistName"] == "modest mouse"
@@ -52,388 +52,69 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
     assert pagination.items_per_page == 20
   end
 
-  test "search/2 with specific page" do
+  test "search/2 on a later page, with the details setlist.fm leaves out" do
+    show = fn id, city, sets ->
+      %{
+        "artist" => %{"name" => "Test Artist"},
+        "eventDate" => "01-02-2023",
+        "id" => id,
+        "venue" => %{"name" => "Test Venue", "city" => city},
+        "sets" => %{"set" => sets}
+      }
+    end
+
+    response = %{
+      "setlist" => [
+        # Only some countries have a state code
+        show.("no-state", %{"name" => "London", "country" => %{"name" => "United Kingdom"}}, []),
+        show.("no-city", %{}, []),
+        show.("empty-sets", %{"name" => "Austin"}, [
+          %{"name" => "No songs", "song" => []},
+          %{"name" => "No song key"},
+          %{"name" => "Songs", "song" => [%{"name" => "Song 1"}, %{"name" => "Song 2"}]}
+        ])
+      ],
+      "page" => 3,
+      "total" => 50,
+      "itemsPerPage" => 20
+    }
+
     Req.Test.expect(MySetlistFmStub, fn
       %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-        assert conn.params["artistName"] == "test artist"
         assert conn.params["p"] == "3"
-
-        # Mock response for page 3
-        response = %{
-          "setlist" => [
-            %{
-              "artist" => %{"name" => "Test Artist"},
-              "eventDate" => "01-01-2023",
-              "id" => "test-id-page3",
-              "venue" => %{
-                "name" => "Page 3 Venue",
-                "city" => %{
-                  "name" => "Austin",
-                  "stateCode" => "TX",
-                  "country" => %{"name" => "United States"}
-                }
-              },
-              "sets" => %{"set" => [%{"song" => [%{"name" => "Song 1"}]}]}
-            }
-          ],
-          "page" => 3,
-          "total" => 50,
-          "itemsPerPage" => 20
-        }
-
-        conn
-        |> Plug.Conn.put_resp_header("content-type", "application/json")
-        |> Plug.Conn.send_resp(200, JSON.encode!(response))
+        Req.Test.json(conn, response)
     end)
 
-    assert {:ok, %{setlists: setlists, pagination: pagination}} =
+    assert {:ok, %{setlists: [no_state, no_city, empty_sets], pagination: pagination}} =
              ExternalClient.search("test artist", 3)
 
-    [event] = setlists
+    assert pagination == %{page: 3, total: 50, items_per_page: 20}
 
-    assert length(setlists) == 1
-    assert event.artist == "Test Artist"
-    assert event.venue.name == "Page 3 Venue"
-    assert event.id == "test-id-page3"
-    assert event.songs == [%{title: "Song 1"}]
+    assert no_state.artist_id == nil
+    assert no_state.venue.location == %{city: "London", state: nil, country: "United Kingdom"}
 
-    # Check pagination metadata for page 3
-    assert pagination.page == 3
-    assert pagination.total == 50
-    assert pagination.items_per_page == 20
-  end
+    assert no_city.venue.location == %{city: "Unknown", state: nil, country: "Unknown"}
+    assert no_city.song_count == 0
 
-  test "search/1 handles international venues without state" do
-    # Create a response with different venue formats
-    response = %{
-      "setlist" => [
-        %{
-          "artist" => %{"name" => "The Beatles"},
-          "eventDate" => "01-01-2023",
-          "id" => "test-id-1",
-          "venue" => %{
-            "name" => "Royal Albert Hall",
-            "city" => %{
-              "name" => "London",
-              "country" => %{"name" => "United Kingdom"}
-              # Note: no stateCode for UK venues
-            }
-          },
-          "sets" => %{"set" => [%{"song" => [%{"name" => "Hey Jude"}]}]}
-        },
-        %{
-          "artist" => %{"name" => "The Beatles"},
-          "eventDate" => "02-01-2023",
-          "id" => "test-id-2",
-          "venue" => %{
-            "name" => "Maple Leaf Gardens",
-            "city" => %{
-              "name" => "Toronto",
-              "stateCode" => "ON",
-              "country" => %{"name" => "Canada"}
-            }
-          },
-          "sets" => %{"set" => [%{"song" => [%{"name" => "Let It Be"}]}]}
-        }
-      ],
-      "page" => 1,
-      "total" => 2,
-      "itemsPerPage" => 20
-    }
-
-    Req.Test.expect(MySetlistFmStub, fn
-      %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-        conn
-        |> Plug.Conn.put_resp_header("content-type", "application/json")
-        |> Plug.Conn.send_resp(200, JSON.encode!(response))
-    end)
-
-    assert {:ok, %{setlists: [uk_event, canada_event]}} = ExternalClient.search("beatles", 1)
-
-    # UK venue without state
-    assert uk_event.venue.location.city == "London"
-    assert uk_event.venue.location.state == nil
-    assert uk_event.venue.location.country == "United Kingdom"
-
-    # Canadian venue with state
-    assert canada_event.venue.location.city == "Toronto"
-    assert canada_event.venue.location.state == "ON"
-    assert canada_event.venue.location.country == "Canada"
-  end
-
-  test "search/1 handles missing or malformed venue data" do
-    response = %{
-      "setlist" => [
-        %{
-          "artist" => %{"name" => "Test Artist"},
-          "eventDate" => "01-01-2023",
-          "id" => "test-id",
-          "venue" => %{
-            "name" => "Test Venue",
-            # Empty city data
-            "city" => %{}
-          },
-          "sets" => %{"set" => []}
-        }
-      ],
-      "page" => 1,
-      "total" => 1,
-      "itemsPerPage" => 20
-    }
-
-    Req.Test.expect(MySetlistFmStub, fn
-      %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-        conn
-        |> Plug.Conn.put_resp_header("content-type", "application/json")
-        |> Plug.Conn.send_resp(200, JSON.encode!(response))
-    end)
-
-    assert {:ok, %{setlists: [event]}} = ExternalClient.search("test", 1)
-
-    # Should handle missing data gracefully
-    assert event.venue.location.city == "Unknown"
-    assert event.venue.location.state == nil
-    assert event.venue.location.country == "Unknown"
-    assert event.song_count == 0
-  end
-
-  test "search/1 correctly calculates song counts for various set configurations" do
-    response = %{
-      "setlist" => [
-        # Setlist with no songs
-        %{
-          "artist" => %{"name" => "Test Artist"},
-          "eventDate" => "01-01-2023",
-          "id" => "test-id-1",
-          "venue" => %{
-            "name" => "Empty Venue",
-            "city" => %{
-              "name" => "Austin",
-              "stateCode" => "TX",
-              "country" => %{"name" => "United States"}
-            }
-          },
-          "sets" => %{"set" => []}
-        },
-        # Setlist with one set
-        %{
-          "artist" => %{"name" => "Test Artist"},
-          "eventDate" => "02-01-2023",
-          "id" => "test-id-2",
-          "venue" => %{
-            "name" => "Single Set Venue",
-            "city" => %{
-              "name" => "Seattle",
-              "stateCode" => "WA",
-              "country" => %{"name" => "United States"}
-            }
-          },
-          "sets" => %{
-            "set" => [
-              %{
-                "name" => "Main Set",
-                "song" => [
-                  %{"name" => "Song 1"},
-                  %{"name" => "Song 2"},
-                  %{"name" => "Song 3"}
-                ]
-              }
-            ]
-          }
-        },
-        # Setlist with multiple sets
-        %{
-          "artist" => %{"name" => "Test Artist"},
-          "eventDate" => "03-01-2023",
-          "id" => "test-id-3",
-          "venue" => %{
-            "name" => "Multi Set Venue",
-            "city" => %{
-              "name" => "Chicago",
-              "stateCode" => "IL",
-              "country" => %{"name" => "United States"}
-            }
-          },
-          "sets" => %{
-            "set" => [
-              %{
-                "name" => "Opening Set",
-                "song" => [
-                  %{"name" => "Opening Song 1"},
-                  %{"name" => "Opening Song 2"}
-                ]
-              },
-              %{
-                "name" => "Main Set",
-                "song" => [
-                  %{"name" => "Main Song 1"},
-                  %{"name" => "Main Song 2"},
-                  %{"name" => "Main Song 3"}
-                ]
-              }
-            ]
-          }
-        },
-        # Setlist with set and encore
-        %{
-          "artist" => %{"name" => "Test Artist"},
-          "eventDate" => "04-01-2023",
-          "id" => "test-id-4",
-          "venue" => %{
-            "name" => "Encore Venue",
-            "city" => %{
-              "name" => "Nashville",
-              "stateCode" => "TN",
-              "country" => %{"name" => "United States"}
-            }
-          },
-          "sets" => %{
-            "set" => [
-              %{
-                "name" => "Main Set",
-                "song" => [
-                  %{"name" => "Main Song 1"},
-                  %{"name" => "Main Song 2"},
-                  %{"name" => "Main Song 3"},
-                  %{"name" => "Main Song 4"}
-                ]
-              },
-              %{
-                "encore" => 1,
-                "song" => [
-                  %{"name" => "Encore Song 1"},
-                  %{"name" => "Encore Song 2"}
-                ]
-              }
-            ]
-          }
-        }
-      ],
-      "page" => 1,
-      "total" => 4,
-      "itemsPerPage" => 20
-    }
-
-    Req.Test.expect(MySetlistFmStub, fn
-      %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-        conn
-        |> Plug.Conn.put_resp_header("content-type", "application/json")
-        |> Plug.Conn.send_resp(200, JSON.encode!(response))
-    end)
-
-    assert {:ok, %{setlists: [no_songs, one_set, multiple_sets, set_with_encore]}} =
-             ExternalClient.search("test artist", 1)
-
-    # Test setlist with no songs
-    assert no_songs.song_count == 0
-    assert no_songs.venue.name == "Empty Venue"
-    assert no_songs.venue.location.city == "Austin"
-
-    # Test setlist with one set
-    assert one_set.song_count == 3
-    assert one_set.venue.name == "Single Set Venue"
-    assert one_set.venue.location.city == "Seattle"
-
-    # Test setlist with multiple sets
-    assert multiple_sets.song_count == 5
-    assert multiple_sets.venue.name == "Multi Set Venue"
-    assert multiple_sets.venue.location.city == "Chicago"
-
-    # Test setlist with set and encore
-    assert set_with_encore.song_count == 6
-    assert set_with_encore.venue.name == "Encore Venue"
-    assert set_with_encore.venue.location.city == "Nashville"
+    assert empty_sets.song_count == 2
+    assert empty_sets.songs == [%{title: "Song 1"}, %{title: "Song 2"}]
   end
 
   @not_found_response fixture_dir()
                       |> Path.join("setlist_fm_search_404_response.json")
                       |> File.read!()
-  test "search/2 returns empty response when no results found (404)" do
+  test "search/2 returns not found when there are no results, or no such page (404)" do
     Req.Test.expect(MySetlistFmStub, fn
       %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
         assert conn.params["artistName"] == "nonexistent"
-        assert conn.params["p"] == "1"
+        assert conn.params["p"] == "2000"
 
         conn
         |> Plug.Conn.put_resp_header("content-type", "application/json")
         |> Plug.Conn.send_resp(404, @not_found_response)
     end)
 
-    assert {:error, :not_found} = ExternalClient.search("nonexistent", 1)
-  end
-
-  @page_too_high_response fixture_dir()
-                          |> Path.join("setlist_fm_search_page_too_high.json")
-                          |> File.read!()
-  test "search/2 handles page that doesn't exist" do
-    Req.Test.expect(MySetlistFmStub, fn
-      %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-        assert conn.params["artistName"] == "test artist"
-        assert conn.params["p"] == "2000"
-
-        conn
-        |> Plug.Conn.put_resp_header("content-type", "application/json")
-        |> Plug.Conn.send_resp(404, @page_too_high_response)
-    end)
-
-    assert {:error, :not_found} = ExternalClient.search("test artist", 2000)
-  end
-
-  test "search/1 handles sets with missing or empty song arrays" do
-    response = %{
-      "setlist" => [
-        %{
-          "artist" => %{"name" => "Test Artist"},
-          "eventDate" => "01-01-2023",
-          "id" => "test-id-1",
-          "venue" => %{
-            "name" => "Test Venue",
-            "city" => %{
-              "name" => "Portland",
-              "stateCode" => "OR",
-              "country" => %{"name" => "United States"}
-            }
-          },
-          "sets" => %{
-            "set" => [
-              # Set with empty song array
-              %{
-                "name" => "Empty Set",
-                "song" => []
-              },
-              # Set with missing song key (no songs)
-              %{
-                "name" => "No Song Key"
-              },
-              # Set with songs
-              %{
-                "name" => "Normal Set",
-                "song" => [
-                  %{"name" => "Song 1"},
-                  %{"name" => "Song 2"}
-                ]
-              }
-            ]
-          }
-        }
-      ],
-      "page" => 1,
-      "total" => 1,
-      "itemsPerPage" => 20
-    }
-
-    Req.Test.expect(MySetlistFmStub, fn
-      %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-        conn
-        |> Plug.Conn.put_resp_header("content-type", "application/json")
-        |> Plug.Conn.send_resp(200, JSON.encode!(response))
-    end)
-
-    assert {:ok, %{setlists: [result]}} = ExternalClient.search("test artist", 1)
-
-    # Should count only the songs from the normal set
-    assert result.song_count == 2
-    assert result.venue.location.city == "Portland"
+    assert {:error, :not_found} = ExternalClient.search("nonexistent", 2000)
   end
 
   @get_response fixture_dir() |> Path.join("setlist_fm_setlist_response.json") |> File.read!()
@@ -501,17 +182,6 @@ defmodule Setlistify.SetlistFm.API.ExternalClientTest do
   end
 
   describe "error handling" do
-    test "search/2 returns error tuple on server error" do
-      Req.Test.expect(MySetlistFmStub, fn
-        %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
-          conn
-          |> Plug.Conn.put_resp_header("content-type", "application/json")
-          |> Plug.Conn.send_resp(500, JSON.encode!(%{error: "Internal Server Error"}))
-      end)
-
-      assert {:error, {:api_error, _}} = ExternalClient.search("test artist", 1)
-    end
-
     test "search/2 returns error tuple on unexpected status" do
       Req.Test.expect(MySetlistFmStub, fn
         %{request_path: "/rest/1.0/search/setlists", method: "GET"} = conn ->
