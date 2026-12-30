@@ -65,6 +65,7 @@ Setlistify is an Elixir/Phoenix application that integrates with:
 - Main paths:
   - `/` - Search interface
   - `/setlist/:id` - View specific setlist
+  - `/likely-setlist?query=` - The songs an artist will probably play
   - `/playlists` - View playlists
 
 #### Authentication

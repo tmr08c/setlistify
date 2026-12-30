@@ -524,4 +524,69 @@ defmodule SetlistifyWeb.SearchLiveTest do
       assert has_element?(view, tid("setlist-test-id"), "Harpa")
     end
   end
+
+  describe "likely setlist card" do
+    defp expect_band_shows(count, newest_date, page \\ 1) do
+      setlists =
+        for days_before <- 0..(count - 1) do
+          %{
+            artist: "The Band",
+            artist_id: "band",
+            id: Ecto.UUID.generate(),
+            date: Date.add(newest_date, -days_before),
+            venue: %{name: "V", location: %{city: "C", state: nil, country: "US"}},
+            song_count: 5,
+            songs: Enum.map(~w(a b c d e), &%{title: &1})
+          }
+        end
+
+      expect(MockClient, :search, 1, fn "the band", ^page ->
+        {:ok, %{setlists: setlists, pagination: %{page: page, total: 40, items_per_page: 20}}}
+      end)
+    end
+
+    test "is above the results on page 1 and opens the list without searching again", %{conn: conn} do
+      expect_band_shows(3, Date.utc_today())
+
+      {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band")
+
+      assert has_element?(view, "#likely-setlist-card h2", "Seeing The Band soon?")
+
+      assert has_element?(
+               view,
+               "#likely-setlist-card p",
+               "Learn the 5 songs they're most likely to play, going by their last 3 shows."
+             )
+
+      assert has_element?(view, "h2", "Or pick one night")
+      refute has_element?(view, "h2", "Search Results")
+
+      {:ok, likely_view, _html} =
+        view
+        |> element("#likely-setlist-card a", "See the likely setlist")
+        |> render_click()
+        |> follow_redirect(conn, "/likely-setlist?query=the+band")
+
+      assert has_element?(likely_view, "#likely-setlist-sets", "a")
+    end
+
+    test "has the usual setlist heading when the last show is over a year old", %{conn: conn} do
+      expect_band_shows(3, Date.shift(Date.utc_today(), year: -2))
+
+      {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band")
+
+      assert has_element?(view, "#likely-setlist-card h2", "The Band's usual setlist")
+    end
+
+    for {reason, count, page} <- [{"on page 2", 3, 2}, {"with too few shows", 2, 1}] do
+      test "is not shown #{reason}", %{conn: conn} do
+        expect_band_shows(unquote(count), Date.utc_today(), unquote(page))
+
+        {:ok, view, _html} = live(conn, ~p"/setlists?query=the+band&page=#{unquote(page)}")
+
+        refute has_element?(view, "#likely-setlist-card")
+        assert has_element?(view, "h2", "Search Results")
+      end
+    end
+  end
 end

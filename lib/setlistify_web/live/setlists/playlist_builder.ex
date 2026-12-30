@@ -81,19 +81,20 @@ defmodule SetlistifyWeb.Setlists.PlaylistBuilder do
   attr :song_results, :map, required: true
   attr :set_index, :integer, required: true
   attr :song_index, :integer, required: true
+  slot :inner_block, doc: "shown under the title"
 
   def song_title(assigns) do
     assigns = assign(assigns, :result, assigns.song_results[{assigns.set_index, assigns.song_index}])
 
     ~H"""
-    <span class="inline-flex items-center gap-2">
+    <span class="inline-flex items-start gap-2">
       <%= if Scope.authenticated?(@current_scope) do %>
         <%= case @result do %>
           <% nil -> %>
             <.icon
               name="hero-arrow-path-mini"
               id={"loading-spinner-#{@set_index}-#{@song_index}"}
-              class="h-4 w-4 text-gray-400 animate-spin opacity-0"
+              class="mt-1 h-4 w-4 shrink-0 text-gray-400 animate-spin opacity-0"
               aria-label="searching for song"
               phx-hook="DelayedShow"
               phx-update="ignore"
@@ -102,25 +103,26 @@ defmodule SetlistifyWeb.Setlists.PlaylistBuilder do
           <% {:ok, nil} -> %>
             <.icon
               name="hero-x-mark-mini"
-              class="h-4 w-4 text-red-500"
+              class="mt-1 h-4 w-4 shrink-0 text-red-500"
               aria-label="no matching song found"
             />
           <% {:ok, _track_info} -> %>
             <.icon
               name="hero-check-mini"
-              class="h-4 w-4 text-emerald-500"
+              class="mt-1 h-4 w-4 shrink-0 text-emerald-500"
               aria-label="found matching song"
             />
           <% {:error, _reason} -> %>
             <.icon
               name="hero-exclamation-triangle-mini"
-              class="h-4 w-4 text-amber-500"
+              class="mt-1 h-4 w-4 shrink-0 text-amber-500"
               aria-label="search failed"
             />
         <% end %>
       <% end %>
       <span class={["inline", @result == {:ok, nil} && "text-gray-500"]}>
         {@song.title}
+        {render_slot(@inner_block)}
       </span>
     </span>
     """

@@ -2,6 +2,7 @@ defmodule SetlistifyWeb.SearchLive do
   @moduledoc false
   use SetlistifyWeb, :live_view
 
+  alias Setlistify.LikelySetlist
   alias SetlistifyWeb.Components.SearchFormComponent
 
   require Logger
@@ -11,6 +12,7 @@ defmodule SetlistifyWeb.SearchLive do
     {:ok,
      assign(socket,
        setlists: [],
+       likely: nil,
        query_params: %{},
        pagination: nil
      )}
@@ -35,6 +37,7 @@ defmodule SetlistifyWeb.SearchLive do
               {:noreply,
                assign(socket,
                  setlists: setlists,
+                 likely: likely_setlist(setlists, trimmed_query, page),
                  pagination: pagination,
                  query_params: params
                )}
@@ -43,6 +46,7 @@ defmodule SetlistifyWeb.SearchLive do
               {:noreply,
                assign(socket,
                  setlists: [],
+                 likely: nil,
                  pagination: nil,
                  query_params: params
                )}
@@ -55,6 +59,7 @@ defmodule SetlistifyWeb.SearchLive do
                |> put_flash(:error, "Unable to search at this time. Please try again later.")
                |> assign(
                  setlists: [],
+                 likely: nil,
                  pagination: nil,
                  query_params: params
                )}
@@ -88,7 +93,12 @@ defmodule SetlistifyWeb.SearchLive do
           />
         </div>
 
-        <h2 class="text-3xl font-bold text-center mb-12">Search Results</h2>
+        <%= if @likely do %>
+          <.likely_setlist_card likely={@likely} query={@query_params["query"]} />
+          <h2 class="text-xl font-bold mb-6">Or pick one night</h2>
+        <% else %>
+          <h2 class="text-3xl font-bold text-center mb-12">Search Results</h2>
+        <% end %>
 
         <%= if @setlists == [] do %>
           <p class="text-center text-gray-400 text-lg">No results found</p>
@@ -124,6 +134,42 @@ defmodule SetlistifyWeb.SearchLive do
         <% end %>
       </.section_container>
     </Layouts.app>
+    """
+  end
+
+  # The rule needs the newest shows, which are on page 1
+  defp likely_setlist(setlists, query, 1) do
+    case LikelySetlist.build(setlists, query) do
+      {:ok, likely} -> likely
+      {:error, :not_enough_shows} -> nil
+    end
+  end
+
+  defp likely_setlist(_setlists, _query, _page), do: nil
+
+  attr :likely, :map, required: true
+  attr :query, :string, required: true
+
+  defp likely_setlist_card(assigns) do
+    ~H"""
+    <section id="likely-setlist-card" class="max-w-lg mx-auto mb-10 rounded-xl bg-emerald-800 p-5">
+      <h2 class="text-2xl font-bold mb-2">
+        <%= if LikelySetlist.out_of_date?(@likely, Date.utc_today()) do %>
+          {@likely.artist}'s usual setlist
+        <% else %>
+          Seeing {@likely.artist} soon?
+        <% end %>
+      </h2>
+      <p class="text-emerald-100 mb-5">
+        Learn the {@likely.song_count} songs they're most likely to play, going by their last {@likely.show_count} shows.
+      </p>
+      <.link
+        navigate={~p"/likely-setlist?#{%{"query" => @query}}"}
+        class="flex min-h-12 items-center justify-center rounded-full bg-emerald-400 hover:bg-emerald-300 px-6 font-semibold text-black transition-colors"
+      >
+        See the likely setlist
+      </.link>
+    </section>
     """
   end
 
