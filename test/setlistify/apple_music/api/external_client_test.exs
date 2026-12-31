@@ -35,6 +35,13 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                               |> File.read!()
                               |> JSON.decode!()
 
+  # Real response for "French Montana Pop That", recorded with limit=3: a DJ-mix cut, then the clean and
+  # explicit versions of the full song
+  @dj_mix_response fixture_dir()
+                   |> Path.join("apple_music_dj_mix_search_response.json")
+                   |> File.read!()
+                   |> JSON.decode!()
+
   @create_playlist_response fixture_dir()
                             |> Path.join("apple_music_create_playlist_response.json")
                             |> File.read!()
@@ -293,6 +300,46 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                )
     end
 
+    test "swaps a DJ-mix cut for the explicit version of the full song and traces the swap" do
+      export_spans()
+      Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, @dj_mix_response))
+
+      assert %{track_id: "1443320708"} =
+               ExternalClient.search_for_track(@user_session, "French Montana", "Pop That")
+
+      assert_receive {:span, span(name: "Setlistify.AppleMusic.API.ExternalClient.search_for_track") = s}
+
+      assert %{"search.swapped_from" => "1779585248", "track.id" => "1443320708"} =
+               s |> span(:attributes) |> :otel_attributes.map()
+    end
+
+    test "prefers a clean full song to an explicit DJ-mix cut of the same length" do
+      [mix, clean, _explicit] = @dj_mix_response["results"]["songs"]["data"]
+      # Apple also writes the label as "(Mixed)"
+      name = clean["attributes"]["name"] <> " (Mixed)"
+
+      mix =
+        update_in(
+          mix["attributes"],
+          &%{&1 | "durationInMillis" => clean["attributes"]["durationInMillis"], "name" => name}
+        )
+
+      for songs <- [[mix, clean], [clean, mix]] do
+        Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, songs_response(songs)))
+
+        assert %{track_id: "1443067729"} =
+                 ExternalClient.search_for_track(@user_session, "French Montana", "Pop That")
+      end
+    end
+
+    test "keeps a DJ-mix cut when the full song isn't in the results" do
+      [mix | _] = @dj_mix_response["results"]["songs"]["data"]
+      Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, songs_response([mix])))
+
+      assert %{track_id: "1779585248"} =
+               ExternalClient.search_for_track(@user_session, "French Montana", "Pop That")
+    end
+
     test "asks Apple for the credited artists and accepts any of them" do
       test_pid = self()
 
@@ -319,8 +366,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
     end
 
     test "rejects a partial artist name on a multi-artist song and logs and traces the returned song" do
-      :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
-      on_exit(fn -> ExUnit.CaptureLog.capture_log(fn -> :otel_simple_processor.set_exporter(:none) end) end)
+      export_spans()
       Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, @multi_artist_response))
 
       log =
@@ -339,6 +385,13 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                "returned_artists" => "Charli xcx, Addison Rae, A. G. Cook"
              } = rejection_event_attributes(s)
     end
+  end
+
+  defp songs_response(songs), do: %{"results" => %{"songs" => %{"data" => songs}}}
+
+  defp export_spans do
+    :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
+    on_exit(fn -> ExUnit.CaptureLog.capture_log(fn -> :otel_simple_processor.set_exporter(:none) end) end)
   end
 
   describe "create_playlist/4" do

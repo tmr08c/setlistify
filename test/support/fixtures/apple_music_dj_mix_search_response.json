@@ -1,0 +1,637 @@
+{
+  "meta": {
+    "results": {
+      "order": [
+        "songs"
+      ],
+      "rawOrder": [
+        "songs"
+      ]
+    }
+  },
+  "results": {
+    "songs": {
+      "data": [
+        {
+          "attributes": {
+            "albumName": "The Trap (DJ Mix)",
+            "artistName": "French Montana",
+            "artwork": {
+              "bgColor": "8f4d20",
+              "height": 2000,
+              "textColor1": "f8ecd5",
+              "textColor2": "fca552",
+              "textColor3": "e3ccb1",
+              "textColor4": "e69348",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fa/43/3e/fa433e29-7979-72ae-2b39-f8909a74e5dc/c38aca12-3dc5-45cf-ab26-be1ce9f7bf39.png/{w}x{h}bb.jpg",
+              "width": 2000
+            },
+            "contentRating": "explicit",
+            "discNumber": 1,
+            "durationInMillis": 227718,
+            "genreNames": [
+              "Hip-Hop",
+              "Music",
+              "Hip-Hop/Rap",
+              "Rap"
+            ],
+            "hasLyrics": false,
+            "isAppleDigitalMaster": false,
+            "isrc": "US23A8941083",
+            "name": "Pop That (feat. Rick Ross, Drake & Lil Wayne) [Mixed]",
+            "playParams": {
+              "id": "1779585248",
+              "kind": "song"
+            },
+            "previews": [
+              { "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c7/77/1b/c7771b3e-1786-805a-d607-b6da925d1e09/mzaf_13025371236815238832.plus.aac.p.m4a" }
+            ],
+            "releaseDate": "2024-12-06",
+            "trackNumber": 4,
+            "url": "https://music.apple.com/us/album/pop-that-feat-rick-ross-drake-lil-wayne-mixed/1779585244?i=1779585248"
+          },
+          "href": "/v1/catalog/us/songs/1779585248",
+          "id": "1779585248",
+          "relationships": {
+            "artists": {
+              "data": [
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "2c1b14",
+                      "height": 979,
+                      "textColor1": "eb9053",
+                      "textColor2": "f6780b",
+                      "textColor3": "c47946",
+                      "textColor4": "cd650d",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/a5/03/73/a503735c-3b55-06b4-32f8-86f4ca3aa524/ami-identity-f20f619e0ae894f7e5fd180149b4dffb-2026-01-09T18-13-30.221Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 979
+                    },
+                    "genreNames": [
+                      "Hip-Hop/Rap"
+                    ],
+                    "name": "French Montana",
+                    "url": "https://music.apple.com/us/artist/french-montana/475816358"
+                  },
+                  "href": "/v1/catalog/us/artists/475816358",
+                  "id": "475816358",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1273881103",
+                          "id": "1273881103",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1118100490",
+                          "id": "1118100490",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1445149413",
+                          "id": "1445149413",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1382408095",
+                          "id": "1382408095",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1254555045",
+                          "id": "1254555045",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1089053099",
+                          "id": "1089053099",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1459295528",
+                          "id": "1459295528",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1481318143",
+                          "id": "1481318143",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1472100272",
+                          "id": "1472100272",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1307274222",
+                          "id": "1307274222",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1159525848",
+                          "id": "1159525848",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1510064726",
+                          "id": "1510064726",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1429978093",
+                          "id": "1429978093",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1324158642",
+                          "id": "1324158642",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1876249180",
+                          "id": "1876249180",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1570870368",
+                          "id": "1570870368",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1314597297",
+                          "id": "1314597297",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1300709753",
+                          "id": "1300709753",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1440830557",
+                          "id": "1440830557",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1445040194",
+                          "id": "1445040194",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1535127100",
+                          "id": "1535127100",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1539096195",
+                          "id": "1539096195",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1592233403",
+                          "id": "1592233403",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1262586888",
+                          "id": "1262586888",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1619536293",
+                          "id": "1619536293",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/475816358/albums",
+                      "next": "/v1/catalog/us/artists/475816358/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                }
+              ],
+              "href": "/v1/catalog/us/songs/1779585248/artists"
+            }
+          },
+          "type": "songs"
+        },
+        {
+          "attributes": {
+            "albumName": "Excuse My French",
+            "artistName": "French Montana",
+            "artwork": {
+              "bgColor": "997854",
+              "height": 1500,
+              "textColor1": "050403",
+              "textColor2": "161514",
+              "textColor3": "221b13",
+              "textColor4": "302921",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/55/f8/57/55f857b7-93e1-dd7d-a026-78772c558bf0/00602537335688.rgb.jpg/{w}x{h}bb.jpg",
+              "width": 1500
+            },
+            "composerName": "Karim Kharbouch, Robert Ross, Aubrey Drake Graham, Wayne Carter, Anthony Lee Norris & Luther Campbell",
+            "contentRating": "clean",
+            "discNumber": 1,
+            "durationInMillis": 303573,
+            "genreNames": [
+              "Hip-Hop/Rap",
+              "Music",
+              "Hardcore Rap",
+              "Gangsta Rap",
+              "East Coast Rap"
+            ],
+            "hasLyrics": true,
+            "isAppleDigitalMaster": false,
+            "isrc": "USUM71206655",
+            "name": "Pop That (feat. Rick Ross, Drake & Lil Wayne)",
+            "playParams": {
+              "id": "1443067729",
+              "kind": "song"
+            },
+            "previews": [
+              { "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/44/b3/fd/44b3fd98-d166-a89a-967f-77c1732b9165/mzaf_8225883499462208542.plus.aac.p.m4a" }
+            ],
+            "releaseDate": "2013-05-21",
+            "trackNumber": 10,
+            "url": "https://music.apple.com/us/album/pop-that-feat-rick-ross-drake-lil-wayne/1443066924?i=1443067729"
+          },
+          "href": "/v1/catalog/us/songs/1443067729",
+          "id": "1443067729",
+          "relationships": {
+            "artists": {
+              "data": [
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "2c1b14",
+                      "height": 979,
+                      "textColor1": "eb9053",
+                      "textColor2": "f6780b",
+                      "textColor3": "c47946",
+                      "textColor4": "cd650d",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/a5/03/73/a503735c-3b55-06b4-32f8-86f4ca3aa524/ami-identity-f20f619e0ae894f7e5fd180149b4dffb-2026-01-09T18-13-30.221Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 979
+                    },
+                    "genreNames": [
+                      "Hip-Hop/Rap"
+                    ],
+                    "name": "French Montana",
+                    "url": "https://music.apple.com/us/artist/french-montana/475816358"
+                  },
+                  "href": "/v1/catalog/us/artists/475816358",
+                  "id": "475816358",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1273881103",
+                          "id": "1273881103",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1118100490",
+                          "id": "1118100490",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1445149413",
+                          "id": "1445149413",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1382408095",
+                          "id": "1382408095",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1254555045",
+                          "id": "1254555045",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1089053099",
+                          "id": "1089053099",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1459295528",
+                          "id": "1459295528",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1481318143",
+                          "id": "1481318143",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1472100272",
+                          "id": "1472100272",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1307274222",
+                          "id": "1307274222",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1159525848",
+                          "id": "1159525848",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1510064726",
+                          "id": "1510064726",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1429978093",
+                          "id": "1429978093",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1324158642",
+                          "id": "1324158642",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1876249180",
+                          "id": "1876249180",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1570870368",
+                          "id": "1570870368",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1314597297",
+                          "id": "1314597297",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1300709753",
+                          "id": "1300709753",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1440830557",
+                          "id": "1440830557",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1445040194",
+                          "id": "1445040194",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1535127100",
+                          "id": "1535127100",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1539096195",
+                          "id": "1539096195",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1592233403",
+                          "id": "1592233403",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1262586888",
+                          "id": "1262586888",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1619536293",
+                          "id": "1619536293",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/475816358/albums",
+                      "next": "/v1/catalog/us/artists/475816358/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                }
+              ],
+              "href": "/v1/catalog/us/songs/1443067729/artists"
+            }
+          },
+          "type": "songs"
+        },
+        {
+          "attributes": {
+            "albumName": "Excuse My French",
+            "artistName": "French Montana",
+            "artwork": {
+              "bgColor": "9a7b58",
+              "height": 1500,
+              "textColor1": "151514",
+              "textColor2": "161616",
+              "textColor3": "302921",
+              "textColor4": "312a23",
+              "url": "https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/d8/42/26/d84226e1-6a27-3959-e2a5-fd64f6a9bbfe/00602537334117.rgb.jpg/{w}x{h}bb.jpg",
+              "width": 1500
+            },
+            "composerName": "Karim Kharbouch, Robert Ross, Aubrey Drake Graham, Wayne Carter, Anthony Lee Norris & Luther Campbell",
+            "contentRating": "explicit",
+            "discNumber": 1,
+            "durationInMillis": 303539,
+            "genreNames": [
+              "Hip-Hop/Rap",
+              "Music",
+              "Gangsta Rap",
+              "East Coast Rap",
+              "Hardcore Rap",
+              "Rap"
+            ],
+            "hasLyrics": true,
+            "isAppleDigitalMaster": true,
+            "isrc": "USUM71206409",
+            "name": "Pop That (feat. Rick Ross, Drake & Lil Wayne)",
+            "playParams": {
+              "id": "1443320708",
+              "kind": "song"
+            },
+            "previews": [
+              { "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/4a/5a/b34a5aab-57b0-ece9-3364-5106f3dcdabc/mzaf_3665140606450173652.plus.aac.p.m4a" }
+            ],
+            "releaseDate": "2012-06-15",
+            "trackNumber": 10,
+            "url": "https://music.apple.com/us/album/pop-that-feat-rick-ross-drake-lil-wayne/1443319958?i=1443320708"
+          },
+          "href": "/v1/catalog/us/songs/1443320708",
+          "id": "1443320708",
+          "relationships": {
+            "artists": {
+              "data": [
+                {
+                  "attributes": {
+                    "artwork": {
+                      "bgColor": "2c1b14",
+                      "height": 979,
+                      "textColor1": "eb9053",
+                      "textColor2": "f6780b",
+                      "textColor3": "c47946",
+                      "textColor4": "cd650d",
+                      "url": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/a5/03/73/a503735c-3b55-06b4-32f8-86f4ca3aa524/ami-identity-f20f619e0ae894f7e5fd180149b4dffb-2026-01-09T18-13-30.221Z_cropped.png/{w}x{h}bb.jpg",
+                      "width": 979
+                    },
+                    "genreNames": [
+                      "Hip-Hop/Rap"
+                    ],
+                    "name": "French Montana",
+                    "url": "https://music.apple.com/us/artist/french-montana/475816358"
+                  },
+                  "href": "/v1/catalog/us/artists/475816358",
+                  "id": "475816358",
+                  "relationships": {
+                    "albums": {
+                      "data": [
+                        {
+                          "href": "/v1/catalog/us/albums/1273881103",
+                          "id": "1273881103",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1118100490",
+                          "id": "1118100490",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1445149413",
+                          "id": "1445149413",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1382408095",
+                          "id": "1382408095",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1254555045",
+                          "id": "1254555045",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1089053099",
+                          "id": "1089053099",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1459295528",
+                          "id": "1459295528",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1481318143",
+                          "id": "1481318143",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1472100272",
+                          "id": "1472100272",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1307274222",
+                          "id": "1307274222",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1159525848",
+                          "id": "1159525848",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1510064726",
+                          "id": "1510064726",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1429978093",
+                          "id": "1429978093",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1324158642",
+                          "id": "1324158642",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1876249180",
+                          "id": "1876249180",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1570870368",
+                          "id": "1570870368",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1314597297",
+                          "id": "1314597297",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1300709753",
+                          "id": "1300709753",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1440830557",
+                          "id": "1440830557",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1445040194",
+                          "id": "1445040194",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1535127100",
+                          "id": "1535127100",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1539096195",
+                          "id": "1539096195",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1592233403",
+                          "id": "1592233403",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1262586888",
+                          "id": "1262586888",
+                          "type": "albums"
+                        },
+                        {
+                          "href": "/v1/catalog/us/albums/1619536293",
+                          "id": "1619536293",
+                          "type": "albums"
+                        }
+                      ],
+                      "href": "/v1/catalog/us/artists/475816358/albums",
+                      "next": "/v1/catalog/us/artists/475816358/albums?offset=25"
+                    }
+                  },
+                  "type": "artists"
+                }
+              ],
+              "href": "/v1/catalog/us/songs/1443320708/artists"
+            }
+          },
+          "type": "songs"
+        }
+      ],
+      "href": "/v1/catalog/us/search?limit=3&term=French+Montana+Pop+That&types=songs",
+      "next": "/v1/catalog/us/search?offset=3&term=French+Montana+Pop+That&types=songs"
+    }
+  }
+}

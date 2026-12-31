@@ -34,6 +34,7 @@ You will also touch:
 - `SetlistifyWeb.UserAuth` — session fields preserved across login
 - `Setlistify.Application` — Cachex cache and optional DeveloperTokenManager
 - `test/test_helper.exs` — mock registration
+- `test/setlistify/music_service/search_contract_test.exs` — the provider's adapter for the shared search tests
 
 ---
 
@@ -243,6 +244,18 @@ then implements each callback declared in `Tidal.API`.
 - For developer-token providers: include a `with_developer_token_refresh/3` helper that
   calls `DeveloperTokenManager.regenerate_token/0` on 401
 - Wrap each public function in an OTel span named `"Setlistify.Tidal.API.ExternalClient.<function>"`
+- `search_for_track/4`: ask for at least 10 results and swap a clean top result for the explicit version of the same
+  recording (see `best_version/1` in either client)
+
+### 4c. Search tests
+
+`test/setlistify/music_service/search_contract_test.exs` checks how every provider chooses between versions of a song.
+It finds providers by their `@behaviour Setlistify.MusicService.API`, so it fails until you add an `adapter/1` clause
+that turns its songs into your provider's JSON.
+
+The adapter can repeat a wrong guess about the API. Also record a real search that returns a clean version above the
+explicit one, save it in `test/support/fixtures/`, and check in the `ExternalClient` test that the explicit one is
+picked.
 
 ---
 

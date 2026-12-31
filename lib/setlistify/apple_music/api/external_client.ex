@@ -8,6 +8,12 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
   require Logger
   require OpenTelemetry.Tracer
 
+  # Versions of a recording on different albums run within about a second of each other; live versions and remixes don't
+  @same_recording_ms 3_000
+
+  # Apple has no field for this. It only adds "[Mixed]" or "(Mixed)" to the title of a cut from a DJ mix
+  @dj_mix_label ~r/ [\[(]mixed[\])]$/i
+
   defp client(%UserSession{user_token: user_token}) do
     developer_token = DeveloperTokenManager.get_token()
 
@@ -99,7 +105,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
         params: %{
           term: "#{artist} #{track}",
           types: "songs",
-          limit: 1,
+          limit: 10,
           "include[songs]": "artists"
         }
       )
@@ -110,7 +116,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
         songs =
           resp.body |> Map.get("results", %{}) |> Map.get("songs", %{}) |> Map.get("data", [])
 
-        evaluate_search_result(List.first(songs), artist, track)
+        evaluate_search_result(songs, artist, track)
 
       {:error, _} = error ->
         error
@@ -121,14 +127,34 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
     end
   end
 
-  defp evaluate_search_result(nil, artist, track) do
+  # Apple often ranks a clean version or a DJ-mix cut first, so swap it for the version people expect
+  defp best_version([top | _] = songs) do
+    full_songs = Enum.reject(songs, &(&1["attributes"]["name"] =~ @dj_mix_label))
+    top = Enum.find(full_songs, top, &same_song?(top, &1))
+
+    Enum.find(full_songs, top, &(&1["attributes"]["contentRating"] == "explicit" and same_recording?(top, &1)))
+  end
+
+  defp same_song?(%{"attributes" => a}, %{"attributes" => b}) do
+    base_title(a["name"]) == base_title(b["name"]) and artist_match?(a["artistName"], b["artistName"])
+  end
+
+  defp base_title(name), do: name |> String.replace(@dj_mix_label, "") |> String.downcase()
+
+  defp same_recording?(%{"attributes" => a} = song_a, %{"attributes" => b} = song_b) do
+    same_song?(song_a, song_b) and
+      (a["albumName"] == b["albumName"] or abs(a["durationInMillis"] - b["durationInMillis"]) <= @same_recording_ms)
+  end
+
+  defp evaluate_search_result([], artist, track) do
     Logger.warning("No search results", %{artist: artist, track: track})
 
     OpenTelemetry.Tracer.set_attributes([{"search.outcome", "no_results"}])
     {:ok, :no_match}
   end
 
-  defp evaluate_search_result(song, artist, track) do
+  defp evaluate_search_result([top | _] = songs, artist, track) do
+    song = best_version(songs)
     result_artist = get_in(song, ["attributes", "artistName"])
 
     credited_artists =
@@ -140,6 +166,8 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
         {"track.id", song["id"]},
         {"search.outcome", "match"}
       ])
+
+      if song != top, do: OpenTelemetry.Tracer.set_attributes([{"search.swapped_from", top["id"]}])
 
       {:ok, %{track_id: song["id"]}}
     else
