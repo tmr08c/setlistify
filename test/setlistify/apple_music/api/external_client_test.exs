@@ -339,6 +339,14 @@ defmodule Setlistify.AppleMusic.API.ExternalClientTest do
                "returned_artists" => "Charli xcx, Addison Rae, A. G. Cook"
              } = rejection_event_attributes(s)
     end
+
+    @tag :capture_log
+    test "returns {:error, :search_failed} when an exception is raised" do
+      Req.Test.expect(MyAppleMusicStub, &Req.Test.json(&1, %{"results" => nil}))
+
+      assert {:error, :search_failed} =
+               ExternalClient.search_for_track(@user_session, "The Beatles", "Come Together")
+    end
   end
 
   describe "create_playlist/4" do

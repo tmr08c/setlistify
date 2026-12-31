@@ -141,7 +141,7 @@ defmodule SetlistifyWeb.Setlists.ShowLiveTest do
     assert has_element?(view, "#set-0 li:nth-child(1) .hero-check-mini[aria-label='found matching song']")
     assert has_element?(view, "#set-0 li:nth-child(2) .hero-x-mark-mini[aria-label='no matching song found']")
     assert has_element?(view, "#set-0 li:nth-child(3) .hero-exclamation-triangle-mini[aria-label='search failed']")
-    # The crashed search is left out here because it is wrongly shown as unmatched (#226)
+    assert has_element?(view, "#set-0 li:nth-child(4) .hero-exclamation-triangle-mini[aria-label='search failed']")
 
     external_url = "https://open.spotify.com/playlist/1"
 
