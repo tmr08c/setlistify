@@ -207,6 +207,14 @@ defmodule Setlistify.Spotify.Api.ExternalClientTest do
                  "Some Other Band"
                )
     end
+
+    @tag :capture_log
+    test "returns {:error, :search_failed} when an exception is raised", %{user_session: user_session} do
+      Req.Test.expect(MySpotifyStub, &Req.Test.json(&1, %{"tracks" => nil}))
+
+      assert {:error, :search_failed} =
+               ExternalClient.search_for_track(user_session, "Modest Mouse", "Lace Your Shoes")
+    end
   end
 
   describe "create_playlist/4" do

@@ -89,7 +89,7 @@ defmodule Setlistify.AppleMusic.API.ExternalClient do
       Logger.error("Exception during Apple Music search: #{inspect(error)}")
       OpenTelemetry.Tracer.record_exception(error)
       OpenTelemetry.Tracer.set_status(:error, "Exception: #{Exception.message(error)}")
-      nil
+      {:error, :search_failed}
   end
 
   defp do_search_for_track(user_session, artist, track) do
