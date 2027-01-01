@@ -15,6 +15,9 @@ defmodule Setlistify.Spotify.API.ExternalClient do
     retry: false
   ]
 
+  # Versions of a recording on different albums run within about a second of each other; live versions and remixes don't
+  @same_recording_ms 3_000
+
   @doc false
   def session_request_opts, do: @session_request_opts
 
@@ -121,14 +124,14 @@ defmodule Setlistify.Spotify.API.ExternalClient do
     request_fn = fn req ->
       Req.get(req,
         url: "/search",
-        params: %{q: "artist:#{artist} track:#{track}", type: "track"}
+        params: %{q: "artist:#{artist} track:#{track}", type: "track", limit: 10}
       )
     end
 
     case with_token_refresh(user_session, request_fn, "track search") do
       {:ok, %{status: 200} = resp} ->
         items = resp.body |> Map.get("tracks", %{}) |> Map.get("items", [])
-        evaluate_search_result(List.first(items), artist, track)
+        evaluate_search_result(items, artist, track)
 
       {:error, _} = error ->
         error
@@ -144,14 +147,24 @@ defmodule Setlistify.Spotify.API.ExternalClient do
     end
   end
 
-  defp evaluate_search_result(nil, artist, track) do
+  # Spotify can rank a clean version first, so swap it for the explicit version of the same recording
+  defp best_version([top | _] = tracks),
+    do: Enum.find(tracks, top, &(&1["explicit"] == true and same_recording?(top, &1)))
+
+  defp same_recording?(%{"artists" => [artist_a | _]} = a, %{"artists" => [artist_b | _]} = b) do
+    String.downcase(a["name"]) == String.downcase(b["name"]) and artist_match?(artist_a["name"], artist_b["name"]) and
+      (a["album"]["name"] == b["album"]["name"] or abs(a["duration_ms"] - b["duration_ms"]) <= @same_recording_ms)
+  end
+
+  defp evaluate_search_result([], artist, track) do
     Logger.warning("No search results", %{artist: artist, track: track})
 
     OpenTelemetry.Tracer.set_attributes([{"search.outcome", "no_results"}])
     {:ok, :no_match}
   end
 
-  defp evaluate_search_result(track_info, artist, track) do
+  defp evaluate_search_result([top | _] = tracks, artist, track) do
+    track_info = best_version(tracks)
     result_artists = track_info |> Map.get("artists", []) |> Enum.map(& &1["name"])
 
     if Enum.any?(result_artists, &artist_match?(artist, &1)) do
@@ -161,6 +174,8 @@ defmodule Setlistify.Spotify.API.ExternalClient do
         {"track.id", track_info["uri"]},
         {"search.outcome", "match"}
       ])
+
+      if track_info != top, do: OpenTelemetry.Tracer.set_attributes([{"search.swapped_from", top["uri"]}])
 
       {:ok, %{track_id: track_info["uri"]}}
     else
